@@ -1,0 +1,26 @@
+server:
+  port: 8086
+
+spring:
+  elasticsearch:
+    uris: http://${ES_HOST:localhost}:${ES_PORT:9200}
+    username: ${ES_USERNAME:}
+    password: ${ES_PASSWORD:}
+
+  kafka:
+    consumer:
+      group-id: search-service-group
+
+app:
+  search:
+    video-index: videos
+    channel-index: channels
+    max-results: 50
+    highlight-pre-tag: "<em>"
+    highlight-post-tag: "</em>"
+    # Fuzzy search config
+    fuzziness: AUTO
+    # Vietnamese stemming
+    analyzers:
+      - vi_analyzer
+      - en_analyzer

@@ -1,0 +1,19 @@
+server:
+  port: 8084
+
+spring:
+  data:
+    mongodb:
+      uri: mongodb://${MONGO_HOST:localhost}:${MONGO_PORT:27017}/comment_db
+      auto-index-creation: true
+
+app:
+  comment:
+    max-depth: 5               # Nested reply max 5
+    max-length: 5000           # Max 5000 char
+    page-size: 20
+
+  kafka:
+    topics:
+      comment-created: comment.created
+      comment-deleted: comment.deleted

@@ -1,0 +1,95 @@
+server:
+  port: 8080
+
+spring:
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+  cloud:
+    gateway:
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin
+      globalcors:
+        corsConfigurations:
+          '[/**]':
+            allowedOrigins:
+              - "http://localhost:3000"
+              - "http://localhost:5173"
+            allowedMethods: "*"
+            allowedHeaders: "*"
+            allowCredentials: true
+
+      routes:
+        # ── User Service ──
+        - id: user-service
+          uri: lb://user-service
+          predicates:
+            - Path=/api/v1/auth/**, /api/v1/users/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: userServiceCB
+                fallbackUri: forward:/fallback/user-service
+
+        # ── Video Service ──
+        - id: video-service
+          uri: lb://video-service
+          predicates:
+            - Path=/api/v1/videos/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: videoServiceCB
+
+        # ── Channel Service ──
+        - id: channel-service
+          uri: lb://channel-service
+          predicates:
+            - Path=/api/v1/channels/**, /api/v1/subscriptions/**
+
+        # ── Comment Service ──
+        - id: comment-service
+          uri: lb://comment-service
+          predicates:
+            - Path=/api/v1/comments/**
+
+        # ── Reaction Service ──
+        - id: reaction-service
+          uri: lb://reaction-service
+          predicates:
+            - Path=/api/v1/reactions/**
+
+        # ── Search Service ──
+        - id: search-service
+          uri: lb://search-service
+          predicates:
+            - Path=/api/v1/search/**
+
+        # ── Notification Service ──
+        - id: notification-service
+          uri: lb://notification-service
+          predicates:
+            - Path=/api/v1/notifications/**, /ws/**
+
+        # ── Analytics Service ──
+        - id: analytics-service
+          uri: lb://analytics-service
+          predicates:
+            - Path=/api/v1/analytics/**
+
+        # ── Recommendation Service ──
+        - id: recommendation-service
+          uri: http://${RECOMMENDATION_HOST:localhost}:8089
+          predicates:
+            - Path=/api/v1/recommendations/**
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:bXlTZWNyZXRLZXlGb3JKV1RUb2tlbkdlbmVyYXRpb24=}
+
+  rate-limit:
+    default-rate: 100          # requests per second
+    default-burst: 200
+    redis-key-prefix: rate_limit

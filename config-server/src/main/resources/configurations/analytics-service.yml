@@ -1,0 +1,22 @@
+server:
+  port: 8088
+
+spring:
+  kafka:
+    consumer:
+      group-id: analytics-service-group
+
+app:
+  clickhouse:
+    url: jdbc:clickhouse://${CLICKHOUSE_HOST:localhost}:${CLICKHOUSE_PORT:8123}/analytics_db
+    username: ${CLICKHOUSE_USERNAME:default}
+    password: ${CLICKHOUSE_PASSWORD:}
+
+  analytics:
+    # Batch insert settings
+    batch-size: 1000
+    flush-interval-seconds: 10
+
+  kafka:
+    topics:
+      user-interactions: user.interactions
