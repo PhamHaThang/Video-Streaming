@@ -1,6 +1,7 @@
 package com.streamingvideo.common_lib.dto.event;
 
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.experimental.SuperBuilder;
 
 import java.time.LocalDateTime;
@@ -10,6 +11,7 @@ import java.util.UUID;
 // ═══ video.metadata.updated ═══
 @Data
 @SuperBuilder
+@EqualsAndHashCode(callSuper = true)
 public class VideoMetadataUpdatedEvent extends BaseEvent {
     private UUID videoId;
     private String title;
