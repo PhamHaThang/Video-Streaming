@@ -1,0 +1,182 @@
+server:
+    port: 8080
+
+spring:
+    application:
+        name: api-gateway
+
+    # Config Server
+    config:
+        import: "optional:configserver:http://${CONFIG_HOST:localhost}:8888"
+
+    # Redis
+    data:
+        redis:
+            host: ${REDIS_HOST:localhost}
+            port: ${REDIS_PORT:6379}
+            password: ${REDIS_PASSWORD:redis_password}
+
+    # Cloud Gateway
+    cloud:
+        gateway:
+            server:
+                webflux:
+                    default-filters:
+                        - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin
+                        - name: RequestRateLimiter
+                          args:
+                              redis-rate-limiter:
+                                  replenishRate: 50
+                                  burstCapacity: 100
+                                  requestedTokens: 1
+                              key-resolver: "#{@ipKeyResolver}"
+
+                    routes:
+                        # AUTH (Public)
+                        - id: user-auth
+                          uri: lb://user-service
+                          predicates:
+                              - Path=/api/v1/auth/**
+                          filters:
+                              - name: RequestRateLimiter
+                                args:
+                                    redis-rate-limiter:
+                                        replenishRate: 20
+                                        burstCapacity: 40
+
+                        # USER SERVICE
+                        - id: user-service
+                          uri: lb://user-service
+                          predicates:
+                              - Path=/api/v1/users/**
+                          filters:
+                              - name: CircuitBreaker
+                                args:
+                                    name: userServiceCB
+                                    fallbackUri: forward:/fallback/service-unavailable
+
+                        # VIDEO SERVICE
+                        - id: video-service
+                          uri: lb://video-service
+                          predicates:
+                              - Path=/api/v1/videos/**
+                          filters:
+                              - name: CircuitBreaker
+                                args:
+                                    name: videoServiceCB
+                              - name: RequestSize
+                                args:
+                                    maxSize: 10GB
+
+                        # CHANNEL SERVICE
+                        - id: channel-service
+                          uri: lb://channel-service
+                          predicates:
+                              - Path=/api/v1/channels/**, /api/v1/subscriptions/**, /api/v1/playlists/**
+
+                        # COMMENT SERVICE
+                        - id: comment-service
+                          uri: lb://comment-service
+                          predicates:
+                              - Path=/api/v1/comments/**
+
+                        # REACTION SERVICE
+                        - id: reaction-service
+                          uri: lb://reaction-service
+                          predicates:
+                              - Path=/api/v1/reactions/**
+                          filters:
+                              - name: RequestRateLimiter
+                                args:
+                                    redis-rate-limiter:
+                                        replenishRate: 100
+                                        burstCapacity: 200
+
+                        # SEARCH SERVICE
+                        - id: search-service
+                          uri: lb://search-service
+                          predicates:
+                              - Path=/api/v1/search/**
+
+                        # NOTIFICATION SERVICE
+                        - id: notification-service
+                          uri: lb://notification-service
+                          predicates:
+                              - Path=/api/v1/notifications/**
+
+                        - id: websocket
+                          uri: lb://notification-service
+                          predicates:
+                              - Path=/ws/**
+
+                        # ANALYTICS SERVICE
+                        - id: analytics-service
+                          uri: lb://analytics-service
+                          predicates:
+                              - Path=/api/v1/analytics/**
+
+                        # RECOMMENDATION SERVICE (Python)
+                        - id: recommendation-service
+                          uri: http://${RECOMMENDATION_HOST:localhost}:8089
+                          predicates:
+                              - Path=/api/v1/recommendations/**
+
+# JWT
+app:
+    jwt:
+        secret: ${JWT_SECRET:dGhpc0lzQVNlY3JldEtleUZvckpXVEF1dGhlbnRpY2F0aW9uMTIzNDU2Nzg5MA==}
+
+# Eureka
+eureka:
+    client:
+        service-url:
+            defaultZone: http://${EUREKA_USERNAME:eureka}:${EUREKA_PASSWORD:eureka}@${EUREKA_HOST:localhost}:8761/eureka/
+    instance:
+        prefer-ip-address: true
+
+# Resilience4j
+resilience4j:
+    circuitbreaker:
+        configs:
+            default:
+                slidingWindowSize: 10
+                failureRateThreshold: 50
+                waitDurationInOpenState: 10000
+                permittedNumberOfCallsInHalfOpenState: 3
+                slowCallDurationThreshold: 3000
+                slowCallRateThreshold: 80
+        instances:
+            userServiceCB:
+                baseConfig: default
+            videoServiceCB:
+                baseConfig: default
+                slidingWindowSize: 20
+                failureRateThreshold: 60
+    timelimiter:
+        configs:
+            default:
+                timeoutDuration: 5s
+
+# Rate Limiting (custom filter config)
+rate-limit:
+    requests-per-second: 50
+    burst-capacity: 100
+
+# Actuator
+management:
+    endpoints:
+        web:
+            exposure:
+                include: health,info,metrics,gateway
+    endpoint:
+        health:
+            show-details: always
+        gateway:
+            access: unrestricted
+
+# Logging
+logging:
+    level:
+        root: INFO
+        com.streamingvideo.api_gateway: DEBUG
+        org.springframework.cloud.gateway: INFO
