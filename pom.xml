@@ -24,9 +24,7 @@
     <modules>
         <module>service-discovery</module>
         <module>config-server</module>
-<!--        <module>shared-libs/common-dto</module>-->
-<!--        <module>shared-libs/common-exception</module>-->
-<!--        <module>shared-libs/common-security</module>-->
+        <module>common-lib</module>
 <!--        <module>api-gateway</module>-->
 <!--        <module>services/user-service</module>-->
 <!--        <module>services/video-service</module>-->

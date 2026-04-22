@@ -1,0 +1,12 @@
+package com.streamingvideo.common_lib.constant;
+
+public final class AppHeaders {
+    private AppHeaders() {
+    }
+
+    public static final String X_USER_ID = "X-User-Id";
+
+    public static final String X_USER_ROLE = "X-User-Role";
+
+    public static final String X_USERNAME = "X-Username";
+}
