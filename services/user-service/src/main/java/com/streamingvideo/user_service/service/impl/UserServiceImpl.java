@@ -14,6 +14,7 @@ import com.streamingvideo.user_service.entity.enums.UserStatus;
 import com.streamingvideo.user_service.event.UserEventPublisher;
 import com.streamingvideo.user_service.mapper.UserMapper;
 import com.streamingvideo.user_service.repository.UserRepository;
+import com.streamingvideo.user_service.service.MinioStorageService;
 import com.streamingvideo.user_service.service.UserService;
 import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
@@ -33,10 +34,10 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
     private final UserRepository userRepository;
-    private final MinioClient minioClient;
     private final AppProperties appProperties;
     private final PasswordEncoder passwordEncoder;
     private final UserEventPublisher eventPublisher;
+    private final MinioStorageService minioStorageService;
 
     @Override
     public UserResponse getCurrentUser(UUID userId) {
@@ -86,22 +87,12 @@ public class UserServiceImpl implements UserService {
     public String uploadAvatar(UUID userId, MultipartFile file) {
         User user = findUserOrThrow(userId);
         String objectName = "avatars/" + userId + "/" + UUID.randomUUID() + getExtension(file);
-        try {
-            minioClient.putObject(PutObjectArgs.builder()
-                    .bucket(appProperties.getMinio().getBucketName())
-                    .object(objectName)
-                    .stream(file.getInputStream(), file.getSize(), -1)
-                    .contentType(file.getContentType())
-                    .build());
-            String avatarUrl = appProperties.getMinio().getEndpoint() + "/"
-                    + appProperties.getMinio().getBucketName() + "/" + objectName;
-
-            user.setAvatarUrl(avatarUrl);
-            userRepository.save(user);
-            return avatarUrl;
-        } catch (Exception e) {
-            throw new RuntimeException("Upload avatar thất bại: " + e.getMessage(), e);
-        }
+        minioStorageService.uploadFile(appProperties.getMinio().getBucketName(), objectName, file);
+        String avatarUrl = appProperties.getMinio().getEndpoint() + "/"
+                + appProperties.getMinio().getBucketName() + "/" + objectName;
+        user.setAvatarUrl(avatarUrl);
+        userRepository.save(user);
+        return avatarUrl;
     }
 
     @Override
