@@ -8,7 +8,7 @@ public final class AppHeaders {
 
     public static final String X_REQUEST_ID = "X-Request-Id";
 
-    public static final String X_USER_ROLE = "X-User-Role";
+    public static final String X_USER_ROLE = "X-User-Roles";
 
-    public static final String X_USERNAME = "X-Username";
+    public static final String X_USER_EMAIL = "X-User-Email";
 }

@@ -27,9 +27,6 @@ import java.util.List;
  *
  * <p>
  * Thu tu thuc thi: sau RequestId filter (-200), truoc Logging filter (0).
- *
- * @author Streaming Video Team
- * @since 1.0.0
  */
 @Slf4j
 @Component

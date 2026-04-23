@@ -56,6 +56,9 @@ public enum ErrorCode {
     EMAIL_EXISTED(4091, "Email đã được sử dụng", HttpStatus.CONFLICT),
     INVALID_PASSWORD(4003, "Mật khẩu hiện tại không đúng", HttpStatus.BAD_REQUEST),
     INVALID_CREDENTIALS(4004, "Email/Username hoặc mật khẩu không đúng", HttpStatus.BAD_REQUEST),
+    INVALID_OTP(4005,"OTP không hợp lệ hoặc đã hết hạn", HttpStatus.BAD_REQUEST),
+    INVALID_EMAIL_TOKEN(4006,"Token xác thực Email không hơp lệ",HttpStatus.BAD_REQUEST),
+
 
     // ═══════════════════════════════════════
     // VIDEO SERVICE

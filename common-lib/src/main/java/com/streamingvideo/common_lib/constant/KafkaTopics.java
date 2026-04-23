@@ -34,7 +34,8 @@ public class KafkaTopics {
     public static final String VIEW_RECORDED = "view.recorded";
     public static final String WATCH_PROGRESS = "watch.progress";
 
+    // Notification / Email
+    public static final String EMAIL_VERIFICATION_REQUESTED = "email.verification.requested";
+    public static final String PASSWORD_RESET_REQUESTED = "password.reset.requested";
+
 }
-
-
-

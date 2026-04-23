@@ -4,6 +4,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.SuperBuilder;
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Data
@@ -15,4 +16,5 @@ public class UserRegisteredEvent extends BaseEvent {
     private String username;
     private String displayName;
     private String avatarUrl;
+    private LocalDateTime createdAt;
 }

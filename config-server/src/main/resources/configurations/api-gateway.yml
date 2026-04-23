@@ -14,6 +14,14 @@ spring:
                 webflux:
                     default-filters:
                         - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin
+                        - name: RequestRateLimiter
+                          args:
+                              redis-rate-limiter:
+                                  replenishRate: 50
+                                  burstCapacity: 100
+                                  requestedTokens: 1
+                              key-resolver: "#{@ipKeyResolver}"
+
                     globalcors:
                         cors-configurations:
                             "[/**]":
@@ -25,16 +33,28 @@ spring:
                                 allowCredentials: true
 
                     routes:
+                        # ── Auth (Public) ──
+                        - id: user-auth
+                          uri: lb://user-service
+                          predicates:
+                              - Path=/api/v1/auth/**
+                          filters:
+                              - name: RequestRateLimiter
+                                args:
+                                    redis-rate-limiter:
+                                        replenishRate: 20
+                                        burstCapacity: 40
+
                         # ── User Service ──
                         - id: user-service
                           uri: lb://user-service
                           predicates:
-                              - Path=/api/v1/auth/**, /api/v1/users/**
+                              - Path=/api/v1/users/**
                           filters:
                               - name: CircuitBreaker
                                 args:
                                     name: userServiceCB
-                                    fallbackUri: forward:/fallback/user-service
+                                    fallbackUri: forward:/fallback/service-unavailable
 
                         # ── Video Service ──
                         - id: video-service
@@ -45,12 +65,15 @@ spring:
                               - name: CircuitBreaker
                                 args:
                                     name: videoServiceCB
+                              - name: RequestSize
+                                args:
+                                    maxSize: 10GB
 
                         # ── Channel Service ──
                         - id: channel-service
                           uri: lb://channel-service
                           predicates:
-                              - Path=/api/v1/channels/**, /api/v1/subscriptions/**
+                              - Path=/api/v1/channels/**, /api/v1/subscriptions/**, /api/v1/playlists/**
 
                         # ── Comment Service ──
                         - id: comment-service
@@ -63,6 +86,12 @@ spring:
                           uri: lb://reaction-service
                           predicates:
                               - Path=/api/v1/reactions/**
+                          filters:
+                              - name: RequestRateLimiter
+                                args:
+                                    redis-rate-limiter:
+                                        replenishRate: 100
+                                        burstCapacity: 200
 
                         # ── Search Service ──
                         - id: search-service
@@ -74,7 +103,13 @@ spring:
                         - id: notification-service
                           uri: lb://notification-service
                           predicates:
-                              - Path=/api/v1/notifications/**, /ws/**
+                              - Path=/api/v1/notifications/**
+
+                        # ── WebSocket ──
+                        - id: websocket
+                          uri: lb://notification-service
+                          predicates:
+                              - Path=/ws/**
 
                         # ── Analytics Service ──
                         - id: analytics-service
@@ -82,17 +117,41 @@ spring:
                           predicates:
                               - Path=/api/v1/analytics/**
 
-                        # ── Recommendation Service ──
+                        # ── Recommendation Service (Python) ──
                         - id: recommendation-service
                           uri: http://${RECOMMENDATION_HOST:localhost}:8089
                           predicates:
                               - Path=/api/v1/recommendations/**
 
+# JWT
 app:
     jwt:
-        secret: ${JWT_SECRET:bXlTZWNyZXRLZXlGb3JKV1RUb2tlbkdlbmVyYXRpb24=}
+        secret: ${JWT_SECRET:dGhpc0lzQVNlY3JldEtleUZvckpXVEF1dGhlbnRpY2F0aW9uMTIzNDU2Nzg5MA==}
 
     rate-limit:
-        default-rate: 100 # requests per second
+        default-rate: 100
         default-burst: 200
         redis-key-prefix: rate_limit
+
+# Resilience4j
+resilience4j:
+    circuitbreaker:
+        configs:
+            default:
+                slidingWindowSize: 10
+                failureRateThreshold: 50
+                waitDurationInOpenState: 10000
+                permittedNumberOfCallsInHalfOpenState: 3
+                slowCallDurationThreshold: 3000
+                slowCallRateThreshold: 80
+        instances:
+            userServiceCB:
+                baseConfig: default
+            videoServiceCB:
+                baseConfig: default
+                slidingWindowSize: 20
+                failureRateThreshold: 60
+    timelimiter:
+        configs:
+            default:
+                timeoutDuration: 5s

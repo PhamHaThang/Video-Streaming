@@ -18,15 +18,15 @@
 	<properties>
 		<java.version>17</java.version>
         <spring-cloud.version>2025.0.1</spring-cloud.version>
-        <mapstruct.version>1.5.5.Final</mapstruct.version>
+
         <lombok.version>1.18.30</lombok.version>
 	</properties>
     <modules>
         <module>service-discovery</module>
         <module>config-server</module>
         <module>common-lib</module>
-<!--        <module>api-gateway</module>-->
-<!--        <module>services/user-service</module>-->
+        <module>api-gateway</module>
+        <module>services/user-service</module>
 <!--        <module>services/video-service</module>-->
 <!--        <module>services/transcoding-worker</module>-->
 <!--        <module>services/channel-service</module>-->
@@ -75,11 +75,7 @@
                             <artifactId>lombok</artifactId>
                             <version>${lombok.version}</version>
                         </path>
-                        <path>
-                            <groupId>org.mapstruct</groupId>
-                            <artifactId>mapstruct-processor</artifactId>
-                            <version>${mapstruct.version}</version>
-                        </path>
+
                     </annotationProcessorPaths>
                 </configuration>
             </plugin>
