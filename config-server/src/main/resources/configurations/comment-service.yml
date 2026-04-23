@@ -1,19 +1,19 @@
 server:
-  port: 8084
+    port: 8084
 
 spring:
-  data:
-    mongodb:
-      uri: mongodb://${MONGO_USERNAME:mongo_user}:${MONGO_PASSWORD:mongo_password}@${MONGO_HOST:localhost}:${MONGO_PORT:27017}/comment_db?authSource=admin
-      auto-index-creation: true
+    data:
+        mongodb:
+            uri: mongodb://${MONGO_USER:mongo_user}:${MONGO_PASSWORD:mongo_password}@${MONGO_HOST:localhost}:${MONGO_PORT:27017}/comment_db?authSource=admin
+            auto-index-creation: true
 
 app:
-  comment:
-    max-depth: 5               # Nested reply max 5
-    max-length: 5000           # Max 5000 char
-    page-size: 20
+    comment:
+        max-depth: 5 # Nested reply max 5
+        max-length: 5000 # Max 5000 char
+        page-size: 20
 
-  kafka:
-    topics:
-      comment-created: comment.created
-      comment-deleted: comment.deleted
+    kafka:
+        topics:
+            comment-created: comment.created
+            comment-deleted: comment.deleted

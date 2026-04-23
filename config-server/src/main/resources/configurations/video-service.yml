@@ -8,8 +8,8 @@ spring:
     password: ${POSTGRES_PASSWORD:postgres}
     driver-class-name: org.postgresql.Driver
     hikari:
-      maximum-pool-size: 30
-      minimum-idle: 10
+      maximum-pool-size: 15
+      minimum-idle: 5
 
   jpa:
     hibernate:
@@ -39,11 +39,7 @@ app:
 
   video:
     max-upload-size-gb: 10
-    allowed-extensions: mp4,avi,mkv,mov,wmv,flv,webm
+    allowed-types: mp4,avi,mkv,mov,wmv,flv,webm
     thumbnail-width: 640
     thumbnail-height: 360
-
-  kafka:
-    topics:
-      video-uploaded: video.uploaded
-      video-metadata-updated: video.metadata.updated
+    chunk-size-mb: 10

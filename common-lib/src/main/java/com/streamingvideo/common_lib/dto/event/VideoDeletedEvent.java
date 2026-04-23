@@ -12,4 +12,5 @@ import java.util.UUID;
 public class VideoDeletedEvent extends BaseEvent {
     private UUID videoId;
     private UUID userId;
+    private UUID channelId;
 }
