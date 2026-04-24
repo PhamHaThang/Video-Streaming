@@ -10,6 +10,7 @@ COPY service-discovery/pom.xml service-discovery/pom.xml
 COPY api-gateway/pom.xml api-gateway/pom.xml
 COPY services/user-service/pom.xml services/user-service/pom.xml
 COPY services/video-service/pom.xml services/video-service/pom.xml
+COPY services/transcoding-service/pom.xml services/transcoding-service/pom.xml
 
 RUN mvn dependency:go-offline -pl service-discovery -am -q || true
 

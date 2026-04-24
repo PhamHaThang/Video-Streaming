@@ -11,10 +11,6 @@
 	<artifactId>video-service</artifactId>
 	<name>Video Service</name>
 	<description>Video Service — Upload, Metadata &amp; Streaming</description>
-	<properties>
-		<jjwt.version>0.12.5</jjwt.version>
-		<minio.version>8.5.7</minio.version>
-	</properties>
 	<dependencies>
 		<!-- Common Lib -->
 		<dependency>

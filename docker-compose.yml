@@ -521,30 +521,40 @@ services:
     #         - streaming-network
 
     ## ── Transcoding Service (port 8090) ──
-    # transcoding-service:
-    #     build:
-    #         context: .
-    #         dockerfile: services/transcoding-service/Dockerfile
-    #     container_name: streaming-transcoding-service
-    #     restart: unless-stopped
-    #     ports:
-    #         - "8090:8090"
-    #     environment:
-    #         SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
-    #         EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USERNAME:-eureka}:${EUREKA_PASSWORD:-eureka}@service-discovery:8761/eureka/
-    #         MINIO_ENDPOINT: http://minio:9000
-    #         MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
-    #         MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
-    #         SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-    #     depends_on:
-    #         config-server:
-    #             condition: service_healthy
-    #         kafka:
-    #             condition: service_healthy
-    #         minio:
-    #             condition: service_healthy
-    #     networks:
-    #         - streaming-network
+    transcoding-service:
+        build:
+            context: .
+            dockerfile: services/transcoding-service/Dockerfile
+        container_name: streaming-transcoding-service
+        restart: unless-stopped
+        ports:
+            - "8090:8090"
+        environment:
+            SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+            CONFIG_HOST: config-server
+            EUREKA_HOST: service-discovery
+            EUREKA_USERNAME: ${EUREKA_USERNAME:-eureka}
+            EUREKA_PASSWORD: ${EUREKA_PASSWORD:-eureka}
+            MINIO_ENDPOINT: http://minio:9000
+            MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+            MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
+            KAFKA_SERVERS: kafka:9092
+            SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+        healthcheck:
+            test: ["CMD-SHELL", "curl -sf http://localhost:8090/actuator/health || exit 1"]
+            interval: 15s
+            timeout: 10s
+            retries: 10
+            start_period: 40s
+        depends_on:
+            config-server:
+                condition: service_healthy
+            kafka:
+                condition: service_healthy
+            minio:
+                condition: service_healthy
+        networks:
+            - streaming-network
 
     # ═══════════════════════════════════════
     # MONITORING UIs

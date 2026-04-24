@@ -33,11 +33,13 @@ public class TranscodeEventConsumer {
             video.setDuration(event.getDuration());
             video.setResolution(event.getResolution());
             video.setPublishedAt(LocalDateTime.now());
+            video.setThumbnailKey(event.getThumbnailKey());
             videoRepository.save(video);
 
             log.info("Video {} status updated to READY", event.getVideoId());
         });
     }
+
     @KafkaListener(topics = KafkaTopics.TRANSCODE_FAILED, groupId = "video-service-group")
     @Transactional
     public void handleTranscodeFailed(TranscodeFailedEvent event) {

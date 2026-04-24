@@ -18,8 +18,10 @@
 	<properties>
 		<java.version>17</java.version>
         <spring-cloud.version>2025.0.1</spring-cloud.version>
-
         <lombok.version>1.18.30</lombok.version>
+        <minio.version>8.5.7</minio.version>
+        <jjwt.version>0.12.5</jjwt.version>
+        <google-api-client.version>2.2.0</google-api-client.version>
 	</properties>
     <modules>
         <module>service-discovery</module>
@@ -28,7 +30,7 @@
         <module>api-gateway</module>
         <module>services/user-service</module>
         <module>services/video-service</module>
-<!--        <module>services/transcoding-service</module>-->
+        <module>services/transcoding-service</module>
 <!--        <module>services/channel-service</module>-->
 <!--        <module>services/comment-service</module>-->
 <!--        <module>services/reaction-service</module>-->

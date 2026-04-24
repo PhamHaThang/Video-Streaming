@@ -56,9 +56,8 @@ public enum ErrorCode {
     EMAIL_EXISTED(4091, "Email đã được sử dụng", HttpStatus.CONFLICT),
     INVALID_PASSWORD(4003, "Mật khẩu hiện tại không đúng", HttpStatus.BAD_REQUEST),
     INVALID_CREDENTIALS(4004, "Email/Username hoặc mật khẩu không đúng", HttpStatus.BAD_REQUEST),
-    INVALID_OTP(4005,"OTP không hợp lệ hoặc đã hết hạn", HttpStatus.BAD_REQUEST),
-    INVALID_EMAIL_TOKEN(4006,"Token xác thực Email không hơp lệ",HttpStatus.BAD_REQUEST),
-
+    INVALID_OTP(4005, "OTP không hợp lệ hoặc đã hết hạn", HttpStatus.BAD_REQUEST),
+    INVALID_EMAIL_TOKEN(4006, "Token xác thực Email không hơp lệ", HttpStatus.BAD_REQUEST),
 
     // ═══════════════════════════════════════
     // VIDEO SERVICE
@@ -87,13 +86,22 @@ public enum ErrorCode {
     MINIO_OPERATION_ERROR(5003, "Lỗi thao tác MinIO", HttpStatus.INTERNAL_SERVER_ERROR),
     MINIO_UPLOAD_ERROR(5004, "Lỗi khi tải file lên MinIO", HttpStatus.INTERNAL_SERVER_ERROR),
     MINIO_GENERATE_URL_ERROR(5005, "Lỗi khi tạo URL truy cập file trên MinIO", HttpStatus.INTERNAL_SERVER_ERROR),
+    MINIO_DOWNLOAD_FAILED(5006, "Lỗi khi tải file từ MinIO", HttpStatus.INTERNAL_SERVER_ERROR),
+    MINIO_UPLOAD_DIRECTORY_FAILED(5007, "Lỗi khi upload thư mục trên MinIO", HttpStatus.INTERNAL_SERVER_ERROR),
 
     // ═══════════════════════════════════════
     // TRANSCODING SERVICE
     // ═══════════════════════════════════════
     TRANSCODE_FAILED(5020, "Chuyển đổi video thất bại", HttpStatus.INTERNAL_SERVER_ERROR),
+    VIDEO_RESOLUTION_NOT_SUPPORTED(5023, "Độ phân giải video không được hỗ trợ", HttpStatus.BAD_REQUEST),
     FFMPEG_ERROR(5021, "Lỗi FFmpeg khi xử lý video", HttpStatus.INTERNAL_SERVER_ERROR),
     TRANSCODE_TIMEOUT(5022, "Chuyển đổi video vượt quá thời gian cho phép", HttpStatus.INTERNAL_SERVER_ERROR),
+    FFPROBE_TIMEOUT(5008, "Lỗi FFprobe: quá thời gian xử lý", HttpStatus.INTERNAL_SERVER_ERROR),
+    FFPROBE_ERROR(5009, "Lỗi FFprobe khi phân tích video", HttpStatus.INTERNAL_SERVER_ERROR),
+    FFPROBE_EXECUTION_ERROR(5011, "Lỗi khi thực thi FFprobe", HttpStatus.INTERNAL_SERVER_ERROR),
+    VIDEO_STREAM_NOT_FOUND(5010, "Không tìm thấy luồng video trong file", HttpStatus.BAD_REQUEST),
+    FFMPEG_TIMEOUT(5012, "Lỗi FFmpeg: quá thời gian xử lý", HttpStatus.INTERNAL_SERVER_ERROR),
+    FFMPEG_EXECUTION_ERROR(5013, "Lỗi khi thực thi FFmpeg", HttpStatus.INTERNAL_SERVER_ERROR),
 
     // ═══════════════════════════════════════
     // KAFKA / MESSAGING

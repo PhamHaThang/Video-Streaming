@@ -12,8 +12,9 @@ import java.util.UUID;
 @SuperBuilder
 public class TranscodeCompletedEvent extends BaseEvent {
     private UUID videoId;
-    private String hlsKey;           // MinIO key prefix
-    private int duration;            // seconds
-    private String resolution;       // "1080p"
-    private List<String> profiles;   // ["360p","480p","720p","1080p"]
+    private String hlsKey; // MinIO key prefix
+    private String thumbnailKey; // MinIO key for thumbnail
+    private int duration; // seconds
+    private String resolution; // "1080p"
+    private List<String> profiles; // ["360p","480p","720p","1080p"]
 }

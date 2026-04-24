@@ -11,11 +11,6 @@
 	<artifactId>user-service</artifactId>
 	<name>User Service</name>
 	<description>Authentication and User Profile Management</description>
-	<properties>
-		<jjwt.version>0.12.5</jjwt.version>
-		<minio.version>8.5.7</minio.version>
-		<google-api-client.version>2.2.0</google-api-client.version>
-	</properties>
 	<dependencies>
 		<!-- Common Lib -->
 		<dependency>
