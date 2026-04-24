@@ -1,51 +1,51 @@
 server:
-  port: 8090
+    port: 8090
 
 spring:
-  kafka:
-    consumer:
-      group-id: transcoding-worker-group
-      max-poll-records: 1
+    kafka:
+        consumer:
+            group-id: transcoding-service-group
+            max-poll-records: 1
 
 app:
-  minio:
-    endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
-    access-key: ${MINIO_ACCESS_KEY:minioadmin}
-    secret-key: ${MINIO_SECRET_KEY:minioadmin}
-    raw-bucket: video-raw
-    hls-bucket: video-hls
+    minio:
+        endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+        access-key: ${MINIO_ACCESS_KEY:minioadmin}
+        secret-key: ${MINIO_SECRET_KEY:minioadmin}
+        raw-bucket: video-raw
+        hls-bucket: video-hls
 
-  transcoding:
-    temp-dir: ${TRANSCODE_TEMP_DIR:/tmp/transcode}
-    ffmpeg-path: ${FFMPEG_PATH:ffmpeg}
-    ffprobe-path: ${FFPROBE_PATH:ffprobe}
-    # HLS profiles
-    profiles:
-      - name: 360p
-        width: 640
-        height: 360
-        bitrate: 800k
-        audio-bitrate: 96k
-      - name: 480p
-        width: 854
-        height: 480
-        bitrate: 1400k
-        audio-bitrate: 128k
-      - name: 720p
-        width: 1280
-        height: 720
-        bitrate: 2800k
-        audio-bitrate: 128k
-      - name: 1080p
-        width: 1920
-        height: 1080
-        bitrate: 5000k
-        audio-bitrate: 192k
-    segment-duration: 10     # 1 TS segment = 10 s
-    max-concurrent-jobs: 2
+    transcoding:
+        temp-dir: ${TRANSCODE_TEMP_DIR:/tmp/transcode}
+        ffmpeg-path: ${FFMPEG_PATH:ffmpeg}
+        ffprobe-path: ${FFPROBE_PATH:ffprobe}
+        # HLS profiles
+        profiles:
+            - name: 360p
+              width: 640
+              height: 360
+              bitrate: 800k
+              audio-bitrate: 96k
+            - name: 480p
+              width: 854
+              height: 480
+              bitrate: 1400k
+              audio-bitrate: 128k
+            - name: 720p
+              width: 1280
+              height: 720
+              bitrate: 2800k
+              audio-bitrate: 128k
+            - name: 1080p
+              width: 1920
+              height: 1080
+              bitrate: 5000k
+              audio-bitrate: 192k
+        segment-duration: 10 # 1 TS segment = 10 s
+        max-concurrent-jobs: 2
 
-  kafka:
-    topics:
-      video-uploaded: video.uploaded
-      transcode-completed: transcode.completed
-      transcode-failed: transcode.failed
+    kafka:
+        topics:
+            video-uploaded: video.uploaded
+            transcode-completed: transcode.completed
+            transcode-failed: transcode.failed

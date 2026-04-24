@@ -1,0 +1,22 @@
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Git
+.git/
+.gitignore
+
+# Build output (we build inside Docker)
+**/target/
+
+# Docs
+docs/
+README.md
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Logs
+*.log

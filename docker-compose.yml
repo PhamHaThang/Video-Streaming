@@ -138,10 +138,10 @@ services:
             - streaming-network
 
     # ═══════════════════════════════════════
-    # ELASTICSEARCH 8
+    # ELASTICSEARCH 8.17.3
     # ═══════════════════════════════════════
     elasticsearch:
-        image: docker.elastic.co/elasticsearch/elasticsearch:7.10.2
+        image: docker.elastic.co/elasticsearch/elasticsearch:8.17.3
         container_name: streaming-elasticsearch
         restart: unless-stopped
         ports:
@@ -192,6 +192,360 @@ services:
         networks:
             - streaming-network
 
+    # ═══════════════════════════════════════════════════════════════
+    # APPLICATION SERVICES
+    # ═══════════════════════════════════════════════════════════════
+
+    # ── Config Server (port 8888) ──
+    config-server:
+        build:
+            context: .
+            dockerfile: config-server/Dockerfile
+        container_name: streaming-config-server
+        restart: unless-stopped
+        ports:
+            - "8888:8888"
+        environment:
+            EUREKA_HOST: service-discovery
+            EUREKA_USERNAME: ${EUREKA_USERNAME:-eureka}
+            EUREKA_PASSWORD: ${EUREKA_PASSWORD:-eureka}
+        healthcheck:
+            test: ["CMD-SHELL", "curl -sf http://localhost:8888/actuator/health || exit 1"]
+            interval: 15s
+            timeout: 10s
+            retries: 10
+            start_period: 40s
+        depends_on:
+            service-discovery:
+                condition: service_healthy
+        networks:
+            - streaming-network
+
+    # ── Service Discovery / Eureka (port 8761) ──
+    service-discovery:
+        build:
+            context: .
+            dockerfile: service-discovery/Dockerfile
+        container_name: streaming-service-discovery
+        restart: unless-stopped
+        ports:
+            - "8761:8761"
+        environment:
+            EUREKA_USERNAME: ${EUREKA_USERNAME:-eureka}
+            EUREKA_PASSWORD: ${EUREKA_PASSWORD:-eureka}
+        healthcheck:
+            test: ["CMD-SHELL", "curl -sf http://localhost:8761/actuator/health || exit 1"]
+            interval: 15s
+            timeout: 10s
+            retries: 10
+            start_period: 60s
+        networks:
+            - streaming-network
+
+    # ── API Gateway (port 8080) ──
+    api-gateway:
+        build:
+            context: .
+            dockerfile: api-gateway/Dockerfile
+        container_name: streaming-api-gateway
+        restart: unless-stopped
+        ports:
+            - "8080:8080"
+        environment:
+            SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+            EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USERNAME:-eureka}:${EUREKA_PASSWORD:-eureka}@service-discovery:8761/eureka/
+            REDIS_HOST: redis
+            REDIS_PORT: 6379
+            REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_password}
+            JWT_SECRET: ${JWT_SECRET:-dGhpc0lzQVNlY3JldEtleUZvckpXVEF1dGhlbnRpY2F0aW9uMTIzNDU2Nzg5MA==}
+        healthcheck:
+            test: ["CMD-SHELL", "curl -sf http://localhost:8080/actuator/health || exit 1"]
+            interval: 15s
+            timeout: 10s
+            retries: 10
+            start_period: 40s
+        depends_on:
+            config-server:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+        networks:
+            - streaming-network
+
+    # ── User Service (port 8081) ──
+    user-service:
+        build:
+            context: .
+            dockerfile: services/user-service/Dockerfile
+        container_name: streaming-user-service
+        restart: unless-stopped
+        ports:
+            - "8081:8081"
+        environment:
+            SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+            EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USERNAME:-eureka}:${EUREKA_PASSWORD:-eureka}@service-discovery:8761/eureka/
+            POSTGRES_HOST: postgres
+            POSTGRES_PORT: 5432
+            POSTGRES_USERNAME: ${POSTGRES_USER:-postgres}
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+            SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+            MINIO_ENDPOINT: http://minio:9000
+            MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+            MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
+            JWT_SECRET: ${JWT_SECRET:-dGhpc0lzQVNlY3JldEtleUZvckpXVEF1dGhlbnRpY2F0aW9uMTIzNDU2Nzg5MA==}
+            GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+            GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+            GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+            GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+            MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}
+            MAIL_PORT: ${MAIL_PORT:-587}
+            MAIL_USER: ${MAIL_USER:-}
+            MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+        healthcheck:
+            test: ["CMD-SHELL", "curl -sf http://localhost:8081/actuator/health || exit 1"]
+            interval: 15s
+            timeout: 10s
+            retries: 10
+            start_period: 40s
+        depends_on:
+            config-server:
+                condition: service_healthy
+            postgres:
+                condition: service_healthy
+            kafka:
+                condition: service_healthy
+            minio:
+                condition: service_healthy
+        networks:
+            - streaming-network
+
+    # ── Video Service (port 8082) ──
+    video-service:
+        build:
+            context: .
+            dockerfile: services/video-service/Dockerfile
+        container_name: streaming-video-service
+        restart: unless-stopped
+        ports:
+            - "8082:8082"
+        environment:
+            SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+            EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USERNAME:-eureka}:${EUREKA_PASSWORD:-eureka}@service-discovery:8761/eureka/
+            POSTGRES_HOST: postgres
+            POSTGRES_PORT: 5432
+            POSTGRES_USERNAME: ${POSTGRES_USER:-postgres}
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+            SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+            MINIO_ENDPOINT: http://minio:9000
+            MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+            MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
+            JWT_SECRET: ${JWT_SECRET:-dGhpc0lzQVNlY3JldEtleUZvckpXVEF1dGhlbnRpY2F0aW9uMTIzNDU2Nzg5MA==}
+        healthcheck:
+            test: ["CMD-SHELL", "curl -sf http://localhost:8082/actuator/health || exit 1"]
+            interval: 15s
+            timeout: 10s
+            retries: 10
+            start_period: 40s
+        depends_on:
+            config-server:
+                condition: service_healthy
+            postgres:
+                condition: service_healthy
+            kafka:
+                condition: service_healthy
+            minio:
+                condition: service_healthy
+        networks:
+            - streaming-network
+
+
+    ## ── Channel Service (port 8083) ──
+    # channel-service:
+    #     build:
+    #         context: .
+    #         dockerfile: services/channel-service/Dockerfile
+    #     container_name: streaming-channel-service
+    #     restart: unless-stopped
+    #     ports:
+    #         - "8083:8083"
+    #     environment:
+    #         SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+    #         EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USERNAME:-eureka}:${EUREKA_PASSWORD:-eureka}@service-discovery:8761/eureka/
+    #         POSTGRES_HOST: postgres
+    #         POSTGRES_PORT: 5432
+    #         POSTGRES_USERNAME: ${POSTGRES_USER:-postgres}
+    #         POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    #         SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    #         JWT_SECRET: ${JWT_SECRET}
+    #     depends_on:
+    #         config-server:
+    #             condition: service_healthy
+    #         postgres:
+    #             condition: service_healthy
+    #     networks:
+    #         - streaming-network
+
+    ## ── Comment Service (port 8084) ──
+    # comment-service:
+    #     build:
+    #         context: .
+    #         dockerfile: services/comment-service/Dockerfile
+    #     container_name: streaming-comment-service
+    #     restart: unless-stopped
+    #     ports:
+    #         - "8084:8084"
+    #     environment:
+    #         SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+    #         EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USERNAME:-eureka}:${EUREKA_PASSWORD:-eureka}@service-discovery:8761/eureka/
+    #         MONGO_HOST: mongodb
+    #         MONGO_PORT: 27017
+    #         MONGO_USER: ${MONGO_USER:-mongo_user}
+    #         MONGO_PASSWORD: ${MONGO_PASSWORD:-mongo_password}
+    #         SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    #         JWT_SECRET: ${JWT_SECRET}
+    #     depends_on:
+    #         config-server:
+    #             condition: service_healthy
+    #         mongodb:
+    #             condition: service_healthy
+    #     networks:
+    #         - streaming-network
+
+    ## ── Reaction Service (port 8085) ──
+    # reaction-service:
+    #     build:
+    #         context: .
+    #         dockerfile: services/reaction-service/Dockerfile
+    #     container_name: streaming-reaction-service
+    #     restart: unless-stopped
+    #     ports:
+    #         - "8085:8085"
+    #     environment:
+    #         SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+    #         EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USERNAME:-eureka}:${EUREKA_PASSWORD:-eureka}@service-discovery:8761/eureka/
+    #         POSTGRES_HOST: postgres
+    #         POSTGRES_PORT: 5432
+    #         POSTGRES_USERNAME: ${POSTGRES_USER:-postgres}
+    #         POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    #         REDIS_HOST: redis
+    #         REDIS_PORT: 6379
+    #         REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_password}
+    #         SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    #         JWT_SECRET: ${JWT_SECRET}
+    #     depends_on:
+    #         config-server:
+    #             condition: service_healthy
+    #         postgres:
+    #             condition: service_healthy
+    #         redis:
+    #             condition: service_healthy
+    #     networks:
+    #         - streaming-network
+
+    ## ── Search Service (port 8086) ──
+    # search-service:
+    #     build:
+    #         context: .
+    #         dockerfile: services/search-service/Dockerfile
+    #     container_name: streaming-search-service
+    #     restart: unless-stopped
+    #     ports:
+    #         - "8086:8086"
+    #     environment:
+    #         SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+    #         EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USERNAME:-eureka}:${EUREKA_PASSWORD:-eureka}@service-discovery:8761/eureka/
+    #         ELASTICSEARCH_HOST: elasticsearch
+    #         ELASTICSEARCH_PORT: 9200
+    #         SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    #         JWT_SECRET: ${JWT_SECRET}
+    #     depends_on:
+    #         config-server:
+    #             condition: service_healthy
+    #         elasticsearch:
+    #             condition: service_healthy
+    #     networks:
+    #         - streaming-network
+
+    ## ── Notification Service (port 8087) ──
+    # notification-service:
+    #     build:
+    #         context: .
+    #         dockerfile: services/notification-service/Dockerfile
+    #     container_name: streaming-notification-service
+    #     restart: unless-stopped
+    #     ports:
+    #         - "8087:8087"
+    #     environment:
+    #         SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+    #         EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USERNAME:-eureka}:${EUREKA_PASSWORD:-eureka}@service-discovery:8761/eureka/
+    #         MONGO_HOST: mongodb
+    #         MONGO_PORT: 27017
+    #         MONGO_USER: ${MONGO_USER:-mongo_user}
+    #         MONGO_PASSWORD: ${MONGO_PASSWORD:-mongo_password}
+    #         SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    #         JWT_SECRET: ${JWT_SECRET}
+    #     depends_on:
+    #         config-server:
+    #             condition: service_healthy
+    #         mongodb:
+    #             condition: service_healthy
+    #         kafka:
+    #             condition: service_healthy
+    #     networks:
+    #         - streaming-network
+
+    ## ── Analytics Service (port 8088) ──
+    # analytics-service:
+    #     build:
+    #         context: .
+    #         dockerfile: services/analytics-service/Dockerfile
+    #     container_name: streaming-analytics-service
+    #     restart: unless-stopped
+    #     ports:
+    #         - "8088:8088"
+    #     environment:
+    #         SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+    #         EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USERNAME:-eureka}:${EUREKA_PASSWORD:-eureka}@service-discovery:8761/eureka/
+    #         CLICKHOUSE_HOST: clickhouse
+    #         CLICKHOUSE_HTTP_PORT: 8123
+    #         CLICKHOUSE_USER: ${CLICKHOUSE_USER:-clickhouse_user}
+    #         CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-clickhouse_password}
+    #         SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    #         JWT_SECRET: ${JWT_SECRET}
+    #     depends_on:
+    #         config-server:
+    #             condition: service_healthy
+    #         clickhouse:
+    #             condition: service_healthy
+    #     networks:
+    #         - streaming-network
+
+    ## ── Transcoding Service (port 8090) ──
+    # transcoding-service:
+    #     build:
+    #         context: .
+    #         dockerfile: services/transcoding-service/Dockerfile
+    #     container_name: streaming-transcoding-service
+    #     restart: unless-stopped
+    #     ports:
+    #         - "8090:8090"
+    #     environment:
+    #         SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+    #         EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USERNAME:-eureka}:${EUREKA_PASSWORD:-eureka}@service-discovery:8761/eureka/
+    #         MINIO_ENDPOINT: http://minio:9000
+    #         MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+    #         MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    #         SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    #     depends_on:
+    #         config-server:
+    #             condition: service_healthy
+    #         kafka:
+    #             condition: service_healthy
+    #         minio:
+    #             condition: service_healthy
+    #     networks:
+    #         - streaming-network
+
     # ═══════════════════════════════════════
     # MONITORING UIs
     # ═══════════════════════════════════════
@@ -238,6 +592,7 @@ services:
                 condition: service_healthy
         networks:
             - streaming-network
+
 # ─────────────────────────────────────
 # NETWORKS
 # ─────────────────────────────────────

@@ -28,7 +28,7 @@
         <module>api-gateway</module>
         <module>services/user-service</module>
         <module>services/video-service</module>
-<!--        <module>services/transcoding-worker</module>-->
+<!--        <module>services/transcoding-service</module>-->
 <!--        <module>services/channel-service</module>-->
 <!--        <module>services/comment-service</module>-->
 <!--        <module>services/reaction-service</module>-->
