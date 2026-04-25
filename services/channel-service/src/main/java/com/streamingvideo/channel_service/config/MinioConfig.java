@@ -10,15 +10,15 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 @RequiredArgsConstructor
 public class MinioConfig {
-    private final AppProperties appProperties;
+    private final ChannelProperties channelProperties;
 
     @Bean
     public MinioClient minioClient() {
         return MinioClient.builder()
-                .endpoint(appProperties.getMinio().getEndpoint())
+                .endpoint(channelProperties.getMinio().getEndpoint())
                 .credentials(
-                        appProperties.getMinio().getAccessKey(),
-                        appProperties.getMinio().getSecretKey())
+                        channelProperties.getMinio().getAccessKey(),
+                        channelProperties.getMinio().getSecretKey())
                 .build();
     }
 }

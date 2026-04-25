@@ -5,7 +5,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @Data
 @ConfigurationProperties(prefix = "app")
-public class AppProperties {
+public class ChannelProperties {
     private Minio minio = new Minio();
 
     @Data

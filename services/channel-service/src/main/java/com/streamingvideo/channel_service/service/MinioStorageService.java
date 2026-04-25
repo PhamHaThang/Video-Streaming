@@ -1,6 +1,6 @@
 package com.streamingvideo.channel_service.service;
 
-import com.streamingvideo.channel_service.config.AppProperties;
+import com.streamingvideo.channel_service.config.ChannelProperties;
 import com.streamingvideo.common_lib.exception.AppException;
 import com.streamingvideo.common_lib.exception.ErrorCode;
 import io.minio.*;
@@ -17,11 +17,11 @@ import java.io.InputStream;
 @RequiredArgsConstructor
 public class MinioStorageService {
     private final MinioClient minioClient;
-    private final AppProperties appProperties;
+    private final ChannelProperties channelProperties;
 
     @PostConstruct
     public void initBucket() {
-        String bucketName = appProperties.getMinio().getBucketName();
+        String bucketName = channelProperties.getMinio().getBucketName();
         try {
             boolean exists = minioClient.bucketExists(
                     BucketExistsArgs.builder().bucket(bucketName).build());
@@ -39,7 +39,7 @@ public class MinioStorageService {
      * Upload file lên MinIO, trả về public URL.
      */
     public String uploadFile(String objectKey, MultipartFile file) {
-        String bucketName = appProperties.getMinio().getBucketName();
+        String bucketName = channelProperties.getMinio().getBucketName();
         try (InputStream inputStream = file.getInputStream()) {
             minioClient.putObject(PutObjectArgs.builder()
                     .bucket(bucketName)
@@ -47,7 +47,7 @@ public class MinioStorageService {
                     .stream(inputStream, file.getSize(), -1)
                     .contentType(file.getContentType())
                     .build());
-            String url = appProperties.getMinio().getEndpoint() + "/" + bucketName + "/" + objectKey;
+            String url = channelProperties.getMinio().getEndpoint() + "/" + bucketName + "/" + objectKey;
             log.info("Uploaded to MinIO: {}/{}", bucketName, objectKey);
             return url;
         } catch (Exception e) {
@@ -60,7 +60,7 @@ public class MinioStorageService {
      * Xóa file từ MinIO (dùng khi thay thế ảnh cũ).
      */
     public void deleteFile(String objectKey) {
-        String bucketName = appProperties.getMinio().getBucketName();
+        String bucketName = channelProperties.getMinio().getBucketName();
         try {
             minioClient.removeObject(RemoveObjectArgs.builder()
                     .bucket(bucketName)
