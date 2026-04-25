@@ -11,6 +11,7 @@ COPY api-gateway/pom.xml api-gateway/pom.xml
 COPY services/user-service/pom.xml services/user-service/pom.xml
 COPY services/video-service/pom.xml services/video-service/pom.xml
 COPY services/transcoding-service/pom.xml services/transcoding-service/pom.xml
+COPY services/channel-service/pom.xml services/channel-service/pom.xml
 
 # Download dependencies (cached layer)
 RUN mvn dependency:go-offline -pl config-server -am -q || true

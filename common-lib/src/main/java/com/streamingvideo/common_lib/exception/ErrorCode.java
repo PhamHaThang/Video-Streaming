@@ -70,6 +70,7 @@ public enum ErrorCode {
     // ═══════════════════════════════════════
     CHANNEL_NOT_FOUND(4042, "Không tìm thấy kênh", HttpStatus.NOT_FOUND),
     CHANNEL_OWNERSHIP_REQUIRED(4034, "Bạn không phải chủ sở hữu kênh này", HttpStatus.FORBIDDEN),
+    CHANNEL_HANDLE_EXISTED(4093, "Handle kênh đã tồn tại", HttpStatus.CONFLICT),
     // ═══════════════════════════════════════
     // SUBSCRIPTION SERVICE
     // ═══════════════════════════════════════
