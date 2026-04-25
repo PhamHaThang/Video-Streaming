@@ -381,6 +381,9 @@ services:
             SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
             KAFKA_SERVERS: kafka:9092
             JWT_SECRET: ${JWT_SECRET:-dGhpc0lzQVNlY3JldEtleUZvckpXVEF1dGhlbnRpY2F0aW9uMTIzNDU2Nzg5MA==}
+            MINIO_ENDPOINT: http://minio:9000
+            MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+            MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
         healthcheck:
             test: ["CMD-SHELL", "curl -sf http://localhost:8083/actuator/health || exit 1"]
             interval: 15s
@@ -396,6 +399,8 @@ services:
                 condition: service_healthy
             kafka:
                 condition: service_healthy
+            minio:
+                condition: service_started
         networks:
             - streaming-network
 

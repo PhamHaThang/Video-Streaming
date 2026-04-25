@@ -10,6 +10,7 @@ import com.streamingvideo.channel_service.mapper.PlaylistMapper;
 import com.streamingvideo.channel_service.repository.ChannelRepository;
 import com.streamingvideo.channel_service.repository.PlaylistRepository;
 import com.streamingvideo.channel_service.repository.PlaylistVideoRepository;
+import com.streamingvideo.channel_service.service.MinioStorageService;
 import com.streamingvideo.channel_service.service.PlaylistService;
 import com.streamingvideo.common_lib.exception.AppException;
 import com.streamingvideo.common_lib.exception.ErrorCode;
@@ -17,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.UUID;
@@ -29,6 +31,7 @@ public class PlaylistServiceImpl implements PlaylistService {
     private final PlaylistRepository playlistRepository;
     private final PlaylistVideoRepository playlistVideoRepository;
     private final ChannelRepository channelRepository;
+    private final MinioStorageService minioStorageService;
 
     @Override
     @Transactional
@@ -36,7 +39,8 @@ public class PlaylistServiceImpl implements PlaylistService {
         Channel channel = channelRepository.findById(channelId)
                 .orElseThrow(() -> new AppException(ErrorCode.CHANNEL_NOT_FOUND, "Channel không tồn tại"));
         if (!channel.getUserId().equals(userId)) {
-            throw new AppException(ErrorCode.CHANNEL_OWNERSHIP_REQUIRED, "Bạn không có quyền tạo playlist cho kênh này");
+            throw new AppException(ErrorCode.CHANNEL_OWNERSHIP_REQUIRED,
+                    "Bạn không có quyền tạo playlist cho kênh này");
         }
 
         PlaylistVisibility visibility = PlaylistVisibility.PUBLIC;
@@ -44,7 +48,8 @@ public class PlaylistServiceImpl implements PlaylistService {
             try {
                 visibility = PlaylistVisibility.valueOf(request.getVisibility().toUpperCase());
             } catch (IllegalArgumentException e) {
-                throw new AppException(ErrorCode.INVALID_REQUEST, "Visibility không hợp lệ. Chấp nhận: PUBLIC, PRIVATE, UNLISTED");
+                throw new AppException(ErrorCode.INVALID_REQUEST,
+                        "Visibility không hợp lệ. Chấp nhận: PUBLIC, PRIVATE, UNLISTED");
             }
         }
 
@@ -86,8 +91,10 @@ public class PlaylistServiceImpl implements PlaylistService {
             throw new AppException(ErrorCode.CHANNEL_OWNERSHIP_REQUIRED, "Bạn không có quyền cập nhật playlist này");
         }
 
-        if (request.getTitle() != null) playlist.setTitle(request.getTitle());
-        if (request.getDescription() != null) playlist.setDescription(request.getDescription());
+        if (request.getTitle() != null)
+            playlist.setTitle(request.getTitle());
+        if (request.getDescription() != null)
+            playlist.setDescription(request.getDescription());
         if (request.getVisibility() != null) {
             try {
                 playlist.setVisibility(PlaylistVisibility.valueOf(request.getVisibility().toUpperCase()));
@@ -120,7 +127,8 @@ public class PlaylistServiceImpl implements PlaylistService {
         Playlist playlist = playlistRepository.findById(playlistId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Playlist không tồn tại"));
         if (!playlist.getChannel().getUserId().equals(userId)) {
-            throw new AppException(ErrorCode.CHANNEL_OWNERSHIP_REQUIRED, "Bạn không có quyền thêm video vào playlist này");
+            throw new AppException(ErrorCode.CHANNEL_OWNERSHIP_REQUIRED,
+                    "Bạn không có quyền thêm video vào playlist này");
         }
         long currentCount = playlistVideoRepository.countByPlaylistId(playlistId);
         PlaylistVideo pv = PlaylistVideo.builder()
@@ -141,7 +149,8 @@ public class PlaylistServiceImpl implements PlaylistService {
         Playlist playlist = playlistRepository.findById(playlistId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Playlist không tồn tại"));
         if (!playlist.getChannel().getUserId().equals(userId)) {
-            throw new AppException(ErrorCode.CHANNEL_OWNERSHIP_REQUIRED, "Bạn không có quyền xóa video khỏi playlist này");
+            throw new AppException(ErrorCode.CHANNEL_OWNERSHIP_REQUIRED,
+                    "Bạn không có quyền xóa video khỏi playlist này");
         }
         PlaylistVideo.PlaylistVideoId pvId = new PlaylistVideo.PlaylistVideoId(playlistId, videoId);
         if (!playlistVideoRepository.existsById(pvId)) {
@@ -152,5 +161,28 @@ public class PlaylistServiceImpl implements PlaylistService {
         playlist.setVideoCount(Math.max(0, playlist.getVideoCount() - 1));
         playlistRepository.save(playlist);
         log.info("Removed video {} from playlist '{}'", videoId, playlist.getTitle());
+    }
+
+    @Override
+    @Transactional
+    public PlaylistResponse uploadThumbnail(UUID playlistId, UUID userId, MultipartFile file) {
+        Playlist playlist = playlistRepository.findById(playlistId)
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Playlist không tồn tại"));
+        if (!playlist.getChannel().getUserId().equals(userId)) {
+            throw new AppException(ErrorCode.CHANNEL_OWNERSHIP_REQUIRED, "Bạn không có quyền cập nhật playlist này");
+        }
+        String extension = getFileExtension(file.getOriginalFilename());
+        String objectKey = "playlists/" + playlistId + "/thumbnail" + extension;
+        String url = minioStorageService.uploadFile(objectKey, file);
+        playlist.setThumbnailUrl(url);
+        playlist = playlistRepository.save(playlist);
+        log.info("Uploaded thumbnail for playlist '{}'", playlist.getTitle());
+        return PlaylistMapper.toPlaylistResponse(playlist);
+    }
+
+    private String getFileExtension(String filename) {
+        if (filename == null || !filename.contains("."))
+            return ".jpg";
+        return filename.substring(filename.lastIndexOf("."));
     }
 }
