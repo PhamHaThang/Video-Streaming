@@ -1,0 +1,18 @@
+package com.streamingvideo.reaction_service.repository;
+
+import com.streamingvideo.reaction_service.entity.WatchLater;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.UUID;
+
+@Repository
+public interface WatchLaterRepository extends JpaRepository<WatchLater, UUID> {
+    Page<WatchLater> findByUserIdOrderByAddedAtDesc(UUID userId, Pageable pageable);
+
+    boolean existsByUserIdAndVideoId(UUID userId, UUID videoId);
+
+    void deleteByUserIdAndVideoId(UUID userId, UUID videoId);
+}

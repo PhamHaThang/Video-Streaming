@@ -1,28 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
-	<modelVersion>4.0.0</modelVersion>
-	<parent>
-		<groupId>org.springframework.boot</groupId>
-		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>3.5.13</version>
-		<relativePath/> 
-	</parent>
-	<groupId>com.streamingvideo</groupId>
-	<artifactId>streaming-video</artifactId>
-	<version>1.0.0</version>
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.5.13</version>
+        <relativePath/>
+    </parent>
+    <groupId>com.streamingvideo</groupId>
+    <artifactId>streaming-video</artifactId>
+    <version>1.0.0</version>
     <packaging>pom</packaging>
-	<name>Streaming Video Platform</name>
-	<description>Streaming Video Application</description>
-	
-	<properties>
-		<java.version>17</java.version>
+    <name>Streaming Video Platform</name>
+    <description>Streaming Video Application</description>
+
+    <properties>
+        <java.version>17</java.version>
         <spring-cloud.version>2025.0.1</spring-cloud.version>
         <lombok.version>1.18.30</lombok.version>
         <minio.version>8.5.7</minio.version>
         <jjwt.version>0.12.5</jjwt.version>
         <google-api-client.version>2.2.0</google-api-client.version>
-	</properties>
+    </properties>
     <modules>
         <module>service-discovery</module>
         <module>config-server</module>
@@ -33,10 +33,10 @@
         <module>services/transcoding-service</module>
         <module>services/channel-service</module>
         <module>services/comment-service</module>
-<!--        <module>services/reaction-service</module>-->
-<!--        <module>services/search-service</module>-->
-<!--        <module>services/notification-service</module>-->
-<!--        <module>services/analytics-service</module>-->
+        <module>services/reaction-service</module>
+        <!--        <module>services/search-service</module>-->
+        <!--        <module>services/notification-service</module>-->
+        <!--        <module>services/analytics-service</module>-->
     </modules>
     <dependencyManagement>
         <dependencies>
@@ -49,7 +49,7 @@
             </dependency>
         </dependencies>
     </dependencyManagement>
-	<dependencies>
+    <dependencies>
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
@@ -63,7 +63,7 @@
         </dependency>
     </dependencies>
 
-	<build>
+    <build>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

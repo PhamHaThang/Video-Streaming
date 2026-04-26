@@ -80,7 +80,11 @@ public enum ErrorCode {
     // ═══════════════════════════════════════
     ALREADY_SUBSCRIBED(4092, "Bạn đã đăng ký kênh này", HttpStatus.CONFLICT),
     NOT_SUBSCRIBED(4006, "Bạn chưa đăng ký kênh này", HttpStatus.BAD_REQUEST),
-
+    // ═══════════════════════════════════════
+    // REACTION SERVICE
+    // ═══════════════════════════════════════
+    VIDEO_ALREADY_IN_WATCH_LATER(4094, "Video đã có trong danh sách xem sau", HttpStatus.CONFLICT),
+    VIDEO_NOT_IN_WATCH_LATER(4044, "Video không có trong danh sách xem sau", HttpStatus.NOT_FOUND),
     // ═══════════════════════════════════════
     // FILE / MINIO / UPLOAD
     // ═══════════════════════════════════════

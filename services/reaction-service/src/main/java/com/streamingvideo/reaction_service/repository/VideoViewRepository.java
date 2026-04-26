@@ -1,0 +1,11 @@
+package com.streamingvideo.reaction_service.repository;
+
+import com.streamingvideo.reaction_service.entity.VideoView;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.UUID;
+
+@Repository
+public interface VideoViewRepository extends JpaRepository<VideoView, UUID> {
+}
