@@ -72,6 +72,10 @@ public enum ErrorCode {
     CHANNEL_OWNERSHIP_REQUIRED(4034, "Bạn không phải chủ sở hữu kênh này", HttpStatus.FORBIDDEN),
     CHANNEL_HANDLE_EXISTED(4093, "Handle kênh đã tồn tại", HttpStatus.CONFLICT),
     // ═══════════════════════════════════════
+    // COMMENT SERVICE
+    // ═══════════════════════════════════════
+    COMMENT_NOT_FOUND(4043, "Không tìm thấy bình luận", HttpStatus.NOT_FOUND),
+    // ═══════════════════════════════════════
     // SUBSCRIPTION SERVICE
     // ═══════════════════════════════════════
     ALREADY_SUBSCRIBED(4092, "Bạn đã đăng ký kênh này", HttpStatus.CONFLICT),

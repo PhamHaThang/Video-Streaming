@@ -12,4 +12,6 @@ public final class AppHeaders {
 
     public static final String X_USER_EMAIL = "X-User-Email";
     public static final String X_CHANNEL_ID = "X-Channel-Id";
+    public static final String X_USER_DISPLAY_NAME = "X-User-Display-Name";
+    public static final String X_USER_AVATAR = "X-User-Avatar";
 }

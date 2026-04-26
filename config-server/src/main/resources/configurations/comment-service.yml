@@ -1,19 +1,30 @@
 server:
-    port: 8084
+  port: 8084
 
 spring:
-    data:
-        mongodb:
-            uri: mongodb://${MONGO_USER:mongo_user}:${MONGO_PASSWORD:mongo_password}@${MONGO_HOST:localhost}:${MONGO_PORT:27017}/comment_db?authSource=admin
-            auto-index-creation: true
+  data:
+    mongodb:
+      uri: mongodb://${MONGO_USER:mongo_user}:${MONGO_PASSWORD:mongo_password}@${MONGO_HOST:localhost}:${MONGO_PORT:27017}/comment_db?authSource=admin
+      auto-index-creation: true
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+  kafka:
+    bootstrap-servers: ${KAFKA_SERVERS:localhost:9092}
+    consumer:
+      group-id: comment-service-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "com.streamingvideo.*"
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
 
 app:
-    comment:
-        max-depth: 5 # Nested reply max 5
-        max-length: 5000 # Max 5000 char
-        page-size: 20
-
-    kafka:
-        topics:
-            comment-created: comment.created
-            comment-deleted: comment.deleted
+  comment:
+    max-depth: 5 # Nested reply max 5
+    max-length: 5000 # Max 5000 char
+    page-size: 20

@@ -1,0 +1,6 @@
+spring:
+  application:
+    name: comment-service
+
+  config:
+    import: "optional:configserver:http://${CONFIG_HOST:localhost}:8888"

@@ -405,30 +405,44 @@ services:
             - streaming-network
 
     ## ── Comment Service (port 8084) ──
-    # comment-service:
-    #     build:
-    #         context: .
-    #         dockerfile: services/comment-service/Dockerfile
-    #     container_name: streaming-comment-service
-    #     restart: unless-stopped
-    #     ports:
-    #         - "8084:8084"
-    #     environment:
-    #         SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
-    #         EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USERNAME:-eureka}:${EUREKA_PASSWORD:-eureka}@service-discovery:8761/eureka/
-    #         MONGO_HOST: mongodb
-    #         MONGO_PORT: 27017
-    #         MONGO_USER: ${MONGO_USER:-mongo_user}
-    #         MONGO_PASSWORD: ${MONGO_PASSWORD:-mongo_password}
-    #         SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-    #         JWT_SECRET: ${JWT_SECRET}
-    #     depends_on:
-    #         config-server:
-    #             condition: service_healthy
-    #         mongodb:
-    #             condition: service_healthy
-    #     networks:
-    #         - streaming-network
+    comment-service:
+        build:
+            context: .
+            dockerfile: services/comment-service/Dockerfile
+        container_name: streaming-comment-service
+        restart: unless-stopped
+        ports:
+            - "8084:8084"
+        environment:
+            SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+            EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USERNAME:-eureka}:${EUREKA_PASSWORD:-eureka}@service-discovery:8761/eureka/
+            MONGO_HOST: mongodb
+            MONGO_PORT: 27017
+            MONGO_USER: ${MONGO_USER:-mongo_user}
+            MONGO_PASSWORD: ${MONGO_PASSWORD:-mongo_password}
+            REDIS_HOST: redis
+            REDIS_PORT: 6379
+            REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_password}
+            SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+            KAFKA_SERVERS: kafka:9092
+            JWT_SECRET: ${JWT_SECRET:-dGhpc0lzQVNlY3JldEtleUZvckpXVEF1dGhlbnRpY2F0aW9uMTIzNDU2Nzg5MA==}
+        healthcheck:
+            test: ["CMD-SHELL", "curl -sf http://localhost:8084/actuator/health || exit 1"]
+            interval: 15s
+            timeout: 10s
+            retries: 10
+            start_period: 40s
+        depends_on:
+            config-server:
+                condition: service_healthy
+            mongodb:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+            kafka:
+                condition: service_healthy
+        networks:
+            - streaming-network
 
     ## ── Reaction Service (port 8085) ──
     # reaction-service:
