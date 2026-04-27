@@ -1,0 +1,25 @@
+{
+  "number_of_shards": 2,
+  "number_of_replicas": 1,
+  "analysis": {
+    "analyzer": {
+      "vietnamese_analyzer": {
+        "type": "custom",
+        "tokenizer": "icu_tokenizer",
+        "filter": ["icu_folding", "lowercase", "edge_ngram_filter"]
+      },
+      "suggest_analyzer": {
+        "type": "custom",
+        "tokenizer": "standard",
+        "filter": ["lowercase", "edge_ngram_filter"]
+      }
+    },
+    "filter": {
+      "edge_ngram_filter": {
+        "type": "edge_ngram",
+        "min_gram": 2,
+        "max_gram": 15
+      }
+    }
+  }
+}

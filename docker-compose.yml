@@ -485,28 +485,31 @@ services:
 
 
     ## ── Search Service (port 8086) ──
-    # search-service:
-    #     build:
-    #         context: .
-    #         dockerfile: services/search-service/Dockerfile
-    #     container_name: streaming-search-service
-    #     restart: unless-stopped
-    #     ports:
-    #         - "8086:8086"
-    #     environment:
-    #         SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
-    #         EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USERNAME:-eureka}:${EUREKA_PASSWORD:-eureka}@service-discovery:8761/eureka/
-    #         ELASTICSEARCH_HOST: elasticsearch
-    #         ELASTICSEARCH_PORT: 9200
-    #         SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-    #         JWT_SECRET: ${JWT_SECRET}
-    #     depends_on:
-    #         config-server:
-    #             condition: service_healthy
-    #         elasticsearch:
-    #             condition: service_healthy
-    #     networks:
-    #         - streaming-network
+    search-service:
+        build:
+            context: .
+            dockerfile: services/search-service/Dockerfile
+        container_name: streaming-search-service
+        restart: unless-stopped
+        ports:
+            - "8086:8086"
+        environment:
+            SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+            EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USERNAME:-eureka}:${EUREKA_PASSWORD:-eureka}@service-discovery:8761/eureka/
+            ES_HOST: elasticsearch
+            ES_PORT: 9200
+            KAFKA_SERVERS: kafka:9092
+            JWT_SECRET: ${JWT_SECRET}
+        depends_on:
+            config-server:
+                condition: service_healthy
+            elasticsearch:
+                condition: service_healthy
+            kafka:
+                condition: service_healthy
+        networks:
+            - streaming-network
+
 
     ## ── Notification Service (port 8087) ──
     # notification-service:

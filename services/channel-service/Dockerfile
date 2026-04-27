@@ -14,6 +14,7 @@ COPY services/transcoding-service/pom.xml services/transcoding-service/pom.xml
 COPY services/channel-service/pom.xml services/channel-service/pom.xml
 COPY services/comment-service/pom.xml services/comment-service/pom.xml
 COPY services/reaction-service/pom.xml services/reaction-service/pom.xml
+COPY services/search-service/pom.xml services/search-service/pom.xml
 
 RUN mvn dependency:go-offline -pl services/channel-service -am -q || true
 
