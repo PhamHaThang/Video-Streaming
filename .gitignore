@@ -89,3 +89,5 @@ overridedb.*
 .attach_pid*
 interpolated*.xml
 flattened-pom.xml
+
+docs/
