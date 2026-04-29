@@ -258,6 +258,7 @@ services:
             REDIS_PORT: 6379
             REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_password}
             JWT_SECRET: ${JWT_SECRET:-dGhpc0lzQVNlY3JldEtleUZvckpXVEF1dGhlbnRpY2F0aW9uMTIzNDU2Nzg5MA==}
+            RECOMMENDATION_HOST: recommendation-service
         healthcheck:
             test: ["CMD-SHELL", "curl -sf http://localhost:8080/actuator/health || exit 1"]
             interval: 15s
@@ -546,30 +547,38 @@ services:
             - streaming-network
 
     ## ── Analytics Service (port 8088) ──
-    # analytics-service:
-    #     build:
-    #         context: .
-    #         dockerfile: services/analytics-service/Dockerfile
-    #     container_name: streaming-analytics-service
-    #     restart: unless-stopped
-    #     ports:
-    #         - "8088:8088"
-    #     environment:
-    #         SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
-    #         EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USERNAME:-eureka}:${EUREKA_PASSWORD:-eureka}@service-discovery:8761/eureka/
-    #         CLICKHOUSE_HOST: clickhouse
-    #         CLICKHOUSE_HTTP_PORT: 8123
-    #         CLICKHOUSE_USER: ${CLICKHOUSE_USER:-clickhouse_user}
-    #         CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-clickhouse_password}
-    #         SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-    #         JWT_SECRET: ${JWT_SECRET}
-    #     depends_on:
-    #         config-server:
-    #             condition: service_healthy
-    #         clickhouse:
-    #             condition: service_healthy
-    #     networks:
-    #         - streaming-network
+    analytics-service:
+        build:
+            context: .
+            dockerfile: services/analytics-service/Dockerfile
+        container_name: streaming-analytics-service
+        restart: unless-stopped
+        ports:
+            - "8088:8088"
+        environment:
+            CONFIG_HOST: config-server
+            EUREKA_HOST: service-discovery
+            CLICKHOUSE_HOST: clickhouse
+            CLICKHOUSE_PORT: 8123
+            CLICKHOUSE_USERNAME: ${CLICKHOUSE_USER:-clickhouse_user}
+            CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-clickhouse_password}
+            KAFKA_SERVERS: kafka:9092
+            SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+        healthcheck:
+            test: ["CMD-SHELL", "curl -sf http://localhost:8088/actuator/health || exit 1"]
+            interval: 15s
+            timeout: 10s
+            retries: 10
+            start_period: 40s
+        depends_on:
+            config-server:
+                condition: service_healthy
+            clickhouse:
+                condition: service_healthy
+            kafka:
+                condition: service_healthy
+        networks:
+            - streaming-network
 
     ## ── Transcoding Service (port 8090) ──
     transcoding-service:
@@ -603,6 +612,44 @@ services:
             kafka:
                 condition: service_healthy
             minio:
+                condition: service_healthy
+        networks:
+            - streaming-network
+
+    ## ── Recommendation Service (Python — port 8089) ──
+    recommendation-service:
+        build:
+            context: .
+            dockerfile: services/recommendation-service/Dockerfile
+        container_name: streaming-recommendation-service
+        restart: unless-stopped
+        ports:
+            - "8089:8089"
+        environment:
+            POSTGRES_HOST: postgres
+            POSTGRES_PORT: 5432
+            POSTGRES_DB: recommendation_db
+            POSTGRES_USER: ${POSTGRES_USER:-postgres}
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+            REDIS_HOST: redis
+            REDIS_PORT: 6379
+            REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_password}
+            KAFKA_SERVERS: kafka:9092
+            VIDEO_SERVICE_URL: http://video-service:8082
+            EUREKA_HOST: service-discovery
+            EUREKA_PORT: 8761
+        healthcheck:
+            test: ["CMD-SHELL", "curl -sf http://localhost:8089/health || exit 1"]
+            interval: 15s
+            timeout: 10s
+            retries: 10
+            start_period: 30s
+        depends_on:
+            postgres:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+            kafka:
                 condition: service_healthy
         networks:
             - streaming-network

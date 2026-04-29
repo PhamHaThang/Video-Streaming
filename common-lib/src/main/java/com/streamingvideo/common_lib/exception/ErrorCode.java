@@ -30,6 +30,7 @@ public enum ErrorCode {
     DUPLICATE_RESOURCE(4090, "Tài nguyên đã tồn tại", HttpStatus.CONFLICT),
     RATE_LIMITED(4290, "Quá nhiều yêu cầu. Vui lòng thử lại sau", HttpStatus.TOO_MANY_REQUESTS),
     BAD_REQUEST(4000, "Yêu cầu không hợp lệ", HttpStatus.BAD_REQUEST),
+    INTERNAL_SERVER_ERROR(5000, "Lỗi hệ thống", HttpStatus.INTERNAL_SERVER_ERROR),
 
     // ═══════════════════════════════════════
     // AUTHENTICATION (401x)

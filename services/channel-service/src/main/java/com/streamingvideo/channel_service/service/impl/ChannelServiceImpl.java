@@ -63,6 +63,14 @@ public class ChannelServiceImpl implements ChannelService {
 
     @Override
     @Transactional(readOnly = true)
+    public boolean isChannelOwner(UUID channelId, UUID userId) {
+        return channelRepository.findById(channelId)
+                .map(channel -> channel.getUserId().equals(userId))
+                .orElse(false);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public ChannelResponse getChannelByHandle(String handle) {
         Channel channel = channelRepository.findByHandle(handle)
                 .orElseThrow(() -> new AppException(ErrorCode.CHANNEL_NOT_FOUND,

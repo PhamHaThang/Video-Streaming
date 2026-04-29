@@ -12,6 +12,8 @@ public interface ChannelService {
 
     public ChannelResponse getChannelById(UUID channelId);
 
+    public boolean isChannelOwner(UUID channelId, UUID userId);
+
     public ChannelResponse getChannelByHandle(String handle);
 
     public ChannelResponse getChannelByUserId(UUID userId);

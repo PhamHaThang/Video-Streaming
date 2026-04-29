@@ -1,50 +1,91 @@
-.env
-docs
-*#
-*.iml
-*.ipr
-*.iws
-*.jar
-*.sw?
-*~
-.#*
-.*.md.html
+.gitignore for a multi-module Maven + Python + Docker project
+# See https://github.com/github/gitignore for templates
+
+# OS files
 .DS_Store
-.attach_pid*
-.classpath
-.factorypath
-.gradle
-.metadata
-.project
-.recommenders
-.settings
-.springBeans
-.vscode
-/code
-MANIFEST.MF
-_site/
-activemq-data
-bin
-build
-!/**/src/**/bin
-!/**/src/**/build
-build.log
+Thumbs.db
+
+# Logs and temporary files
+*.log
+*.tmp
+tmp/
+out/
+
+# Maven and Java
+/target/
+**/target/
 dependency-reduced-pom.xml
-dump.rdb
-interpolated*.xml
-lib/
-manifest.yml
-out
-overridedb.*
-target
-.flattened-pom.xml
-secrets.yml
-.gradletasknamecache
-.sts4-cache
-.git-hooks/
-node_modules
-/.kotlin/
+dependency-reduced-pom.xml.original
+*.class
+*.jar
+*.war
+*.ear
+*.nar
+MANIFEST.MF
 
+# Gradle
+.gradle/
+build/
+
+# Eclipse
+.classpath
+.project
+.settings/
+.metadata/
+
+# IntelliJ
+*.iml
 .idea/
+out/
 
-.vs/
+# VS Code
+.vscode/
+
+# Git hooks
+.git-hooks/
+
+# Node
+node_modules/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+pip-wheel-metadata/
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+ENV/
+env/
+.Python
+
+# Docker
+.env
+*.env
+docker-compose.override.yml
+
+# Database and caches
+dump.rdb
+activemq-data/
+
+# Packaging
+*.zip
+*.tar.gz
+
+# Secrets and config
+secrets.yml
+overridedb.*
+
+# Misc
+/.kotlin/
+.recommenders/
+.springBeans
+.sts4-cache
+.attach_pid*
+interpolated*.xml
+flattened-pom.xml

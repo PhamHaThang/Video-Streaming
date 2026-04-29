@@ -54,10 +54,25 @@ public class VideoServiceImpl implements VideoService {
     @Override
     @Transactional
     public VideoResponse uploadVideo(MultipartFile file, CreateVideoRequest request, UUID userId, UUID channelId) {
-        // 1. Validate file
+        // 1. Verify channel ownership
+        if (channelId != null) {
+            try {
+                Boolean isOwner = channelClient.checkOwnership(channelId, userId).getBody();
+                if (Boolean.FALSE.equals(isOwner)) {
+                    throw new AppException(ErrorCode.FORBIDDEN, "Bạn không có quyền tải video lên channel này");
+                }
+            } catch (AppException e) {
+                throw e;
+            } catch (Exception e) {
+                log.error("Failed to verify channel ownership for channelId={} userId={}", channelId, userId, e);
+                throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Lỗi kiểm tra quyền sở hữu kênh");
+            }
+        }
+
+        // 2. Validate file
         validateVideoFile(file);
 
-        // 2. Generate unique object key
+        // 3. Generate unique object key
         String objectKey = "videos/" + userId + "/" + UUID.randomUUID() + "/" + file.getOriginalFilename();
 
         // 3. Upload raw file to MinIO

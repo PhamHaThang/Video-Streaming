@@ -11,12 +11,14 @@ psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-E
     CREATE DATABASE video_db;
     CREATE DATABASE channel_db;
     CREATE DATABASE reaction_db;
+    CREATE DATABASE recommendation_db;
 
     -- Grant privileges
     GRANT ALL PRIVILEGES ON DATABASE user_db TO $POSTGRES_USER;
     GRANT ALL PRIVILEGES ON DATABASE video_db TO $POSTGRES_USER;
     GRANT ALL PRIVILEGES ON DATABASE channel_db TO $POSTGRES_USER;
     GRANT ALL PRIVILEGES ON DATABASE reaction_db TO $POSTGRES_USER;
+    GRANT ALL PRIVILEGES ON DATABASE recommendation_db TO $POSTGRES_USER;
 
     -- Enable UUID extension for each database
     \c user_db

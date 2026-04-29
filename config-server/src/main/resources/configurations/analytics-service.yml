@@ -3,8 +3,12 @@ server:
 
 spring:
   kafka:
+    bootstrap-servers: ${KAFKA_SERVERS:localhost:9092}
     consumer:
       group-id: analytics-service-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
 
 app:
   clickhouse:
@@ -13,7 +17,6 @@ app:
     password: ${CLICKHOUSE_PASSWORD:}
 
   analytics:
-    # Batch insert settings
     batch-size: 1000
     flush-interval-seconds: 10
 
