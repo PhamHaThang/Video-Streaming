@@ -3,6 +3,7 @@ package com.streamingvideo.video_service.service.impl;
 import com.streamingvideo.common_lib.dto.response.PageResponse;
 import com.streamingvideo.common_lib.exception.AppException;
 import com.streamingvideo.common_lib.exception.ErrorCode;
+import com.streamingvideo.video_service.client.ChannelClient;
 import com.streamingvideo.video_service.config.VideoProperties;
 import com.streamingvideo.video_service.dto.request.CreateVideoRequest;
 import com.streamingvideo.video_service.dto.request.UpdateVideoRequest;
@@ -45,6 +46,7 @@ public class VideoServiceImpl implements VideoService {
     private final MinioStorageService minioStorageService;
     private final VideoEventPublisher videoEventPublisher;
     private final VideoProperties videoProperties;
+    private final ChannelClient channelClient;
 
     // ═══════════════════════════════════════
     // Upload
@@ -172,6 +174,51 @@ public class VideoServiceImpl implements VideoService {
     public PageResponse<VideoResponse> getVideoByCategory(String categorySlug) {
         Pageable pageable = PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "createdAt"));
         Page<Video> videoPage = videoRepository.findByCategorySlug(categorySlug, pageable);
+        return PageResponse.of(videoPage, video -> {
+            VideoResponse r = VideoMapper.toVideoResponse(video);
+            enrichWithUrls(r, video);
+            return r;
+        });
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<VideoResponse> getSubscriptionFeed(UUID userId, int page, int size) {
+        // 1. Fetch subscribed channel IDs from channel-service
+        List<UUID> channelIds = new ArrayList<>();
+        try {
+            var response = channelClient.getSubscribedChannelIds(userId);
+            if (response.getBody() != null) {
+                channelIds = response.getBody();
+            }
+        } catch (Exception e) {
+            log.error("Failed to fetch subscribed channels for user {}", userId, e);
+            return PageResponse.<VideoResponse>builder()
+                    .data(Collections.emptyList())
+                    .page(page)
+                    .size(size)
+                    .totalElements(0)
+                    .totalPages(0)
+                    .last(true)
+                    .build();
+        }
+
+        if (channelIds.isEmpty()) {
+            return PageResponse.<VideoResponse>builder()
+                    .data(Collections.emptyList())
+                    .page(page)
+                    .size(size)
+                    .totalElements(0)
+                    .totalPages(0)
+                    .last(true)
+                    .build();
+        }
+
+        // 2. Fetch videos from those channels
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Page<Video> videoPage = videoRepository.findByChannelIdInAndStatusAndVisibility(
+                channelIds, VideoStatus.READY, VideoVisibility.PUBLIC, pageable);
+
         return PageResponse.of(videoPage, video -> {
             VideoResponse r = VideoMapper.toVideoResponse(video);
             enrichWithUrls(r, video);

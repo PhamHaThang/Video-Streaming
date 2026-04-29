@@ -18,47 +18,50 @@ import java.util.UUID;
 
 @Repository
 public interface VideoRepository extends JpaRepository<Video, UUID> {
-    Optional<Video> findBySlug(String slug);
+  Optional<Video> findBySlug(String slug);
 
-    Page<Video> findByStatusAndVisibility(VideoStatus status, VideoVisibility videoVisibility, Pageable pageable);
+  Page<Video> findByStatusAndVisibility(VideoStatus status, VideoVisibility videoVisibility, Pageable pageable);
 
-    // ── Videos theo channel ──
-    Page<Video> findByChannelIdAndStatusAndVisibility(UUID channelId, VideoStatus status,
-                                                      VideoVisibility videoVisibility, Pageable pageable);
+  // ── Videos theo channel ──
+  Page<Video> findByChannelIdAndStatusAndVisibility(UUID channelId, VideoStatus status,
+      VideoVisibility videoVisibility, Pageable pageable);
 
-    // ── Videos theo user (bao gồm PRIVATE) ──
-    Page<Video> findByUserId(UUID userId, Pageable pageable);
+  Page<Video> findByChannelIdInAndStatusAndVisibility(List<UUID> channelIds, VideoStatus status,
+      VideoVisibility videoVisibility, Pageable pageable);
 
-    // ── Videos theo category ──
-    @Query("""
-            SELECT v FROM Video v
-            WHERE v.category.slug = :categorySlug
-            AND v.status = 'READY' AND v.visibility = 'PUBLIC'
-            """)
-    Page<Video> findByCategorySlug(@Param("categorySlug") String categorySlug, Pageable pageable);
+  // ── Videos theo user (bao gồm PRIVATE) ──
+  Page<Video> findByUserId(UUID userId, Pageable pageable);
 
-    // ── Trending: top videos by view count trong 7 ngày ──
-    @Query("""
-                SELECT v FROM Video v
-                WHERE v.status = 'READY'
-                  AND v.visibility = 'PUBLIC'
-                  AND v.publishedAt >= :since
-                ORDER BY v.viewCount DESC
-            """)
-    List<Video> findTrendingVideos(@Param("since") LocalDateTime since, Pageable pageable);
+  // ── Videos theo category ──
+  @Query("""
+      SELECT v FROM Video v
+      WHERE v.category.slug = :categorySlug
+      AND v.status = 'READY' AND v.visibility = 'PUBLIC'
+      """)
+  Page<Video> findByCategorySlug(@Param("categorySlug") String categorySlug, Pageable pageable);
 
-    // ── Update counters ──
-    @Modifying
-    @Query("UPDATE Video v SET v.viewCount = v.viewCount + 1 WHERE v.id = :videoId")
-    void incrementViewCount(@Param("videoId") UUID videoId);
+  // ── Trending: top videos by view count trong 7 ngày ──
+  @Query("""
+          SELECT v FROM Video v
+          WHERE v.status = 'READY'
+            AND v.visibility = 'PUBLIC'
+            AND v.publishedAt >= :since
+          ORDER BY v.viewCount DESC
+      """)
+  List<Video> findTrendingVideos(@Param("since") LocalDateTime since, Pageable pageable);
 
-    @Modifying
-    @Query("UPDATE Video v SET v.likeCount = v.likeCount + :delta WHERE v.id = :videoId")
-    void updateLikeCount(@Param("videoId") UUID videoId, @Param("delta") int delta);
+  // ── Update counters ──
+  @Modifying
+  @Query("UPDATE Video v SET v.viewCount = v.viewCount + 1 WHERE v.id = :videoId")
+  void incrementViewCount(@Param("videoId") UUID videoId);
 
-    @Modifying
-    @Query("UPDATE Video v SET v.commentCount = v.commentCount + :delta WHERE v.id = :videoId")
-    void updateCommentCount(@Param("videoId") UUID videoId, @Param("delta") int delta);
+  @Modifying
+  @Query("UPDATE Video v SET v.likeCount = v.likeCount + :delta WHERE v.id = :videoId")
+  void updateLikeCount(@Param("videoId") UUID videoId, @Param("delta") int delta);
 
-    boolean existsBySlug(String slug);
+  @Modifying
+  @Query("UPDATE Video v SET v.commentCount = v.commentCount + :delta WHERE v.id = :videoId")
+  void updateCommentCount(@Param("videoId") UUID videoId, @Param("delta") int delta);
+
+  boolean existsBySlug(String slug);
 }

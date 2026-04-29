@@ -21,6 +21,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.UUID;
 
 @Slf4j
@@ -40,7 +41,8 @@ public class SubscriptionServiceImpl implements SubscriptionService {
             throw new AppException(ErrorCode.ALREADY_SUBSCRIBED);
         }
         Channel channel = channelRepository.findById(channelId)
-                .orElseThrow(() -> new AppException(ErrorCode.CHANNEL_NOT_FOUND, "Channel với id " + channelId + " không tồn tại"));
+                .orElseThrow(() -> new AppException(ErrorCode.CHANNEL_NOT_FOUND,
+                        "Channel với id " + channelId + " không tồn tại"));
         Subscription subscription = Subscription.builder()
                 .userId(userId)
                 .channel(channel)
@@ -50,6 +52,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         subscriberCountService.increment(channelId);
         channelEventPublisher.publishSubscribed(ChannelSubscribedEvent.builder()
                 .channelId(channelId)
+                .ownerId(channel.getUserId())
                 .subscriberId(userId)
                 .channelName(channel.getChannelName())
                 .bellEnabled(true)
@@ -94,5 +97,11 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_SUBSCRIBED, "Bạn chưa đăng ký kênh này"));
         sub.setBellEnabled(enable);
         subscriptionRepository.save(sub);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<UUID> getSubscribedChannelIds(UUID userId) {
+        return subscriptionRepository.findSubscribedChannelIdsByUserId(userId);
     }
 }

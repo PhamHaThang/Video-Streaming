@@ -7,9 +7,12 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Import;
 
+import org.springframework.cloud.openfeign.EnableFeignClients;
+
 @SpringBootApplication
 @EnableConfigurationProperties(VideoProperties.class)
 @Import(GlobalExceptionHandler.class)
+@EnableFeignClients
 public class VideoServiceApplication {
 
     public static void main(String[] args) {

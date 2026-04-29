@@ -22,6 +22,7 @@ public interface VideoService {
 
     public PageResponse<VideoResponse> getVideoByChannelId(UUID channelId);
     public PageResponse<VideoResponse> getVideoByCategory(String categorySlug);
+    public PageResponse<VideoResponse> getSubscriptionFeed(UUID userId, int page, int size);
 
     public void deleteVideo(UUID videoId, UUID userId);
 

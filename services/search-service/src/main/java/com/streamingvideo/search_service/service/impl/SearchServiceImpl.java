@@ -2,7 +2,6 @@ package com.streamingvideo.search_service.service.impl;
 
 import co.elastic.clients.elasticsearch._types.query_dsl.BoolQuery;
 import co.elastic.clients.elasticsearch._types.query_dsl.TextQueryType;
-import co.elastic.clients.json.JsonData;
 import com.streamingvideo.search_service.document.ChannelDocument;
 import com.streamingvideo.search_service.document.VideoDocument;
 import com.streamingvideo.search_service.dto.request.SearchFilters;
@@ -16,7 +15,6 @@ import org.springframework.data.elasticsearch.client.elc.NativeQuery;
 import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
 import org.springframework.data.elasticsearch.core.SearchHits;
 import org.springframework.data.elasticsearch.core.query.FetchSourceFilter;
-import org.springframework.data.elasticsearch.core.query.Order;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;

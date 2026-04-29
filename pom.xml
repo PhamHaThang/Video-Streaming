@@ -35,7 +35,7 @@
         <module>services/comment-service</module>
         <module>services/reaction-service</module>
         <module>services/search-service</module>
-        <!--        <module>services/notification-service</module>-->
+        <module>services/notification-service</module>
         <!--        <module>services/analytics-service</module>-->
     </modules>
     <dependencyManagement>

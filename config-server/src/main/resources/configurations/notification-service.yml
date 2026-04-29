@@ -7,26 +7,49 @@ spring:
             uri: mongodb://${MONGO_USER:mongo_user}:${MONGO_PASSWORD:mongo_password}@${MONGO_HOST:localhost}:${MONGO_PORT:27017}/notification_db?authSource=admin
 
     kafka:
+        bootstrap-servers: ${KAFKA_SERVERS:localhost:9092}
         consumer:
             group-id: notification-service-group
+            auto-offset-reset: earliest
+            key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+            value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+            properties:
+                spring.json.trusted.packages: "com.streamingvideo.*"
+                spring.json.type.mapping: "CommentRepliedEvent:com.streamingvideo.common_lib.dto.event.CommentRepliedEvent,ChannelSubscribedEvent:com.streamingvideo.common_lib.dto.event.ChannelSubscribedEvent,PasswordResetRequestedEvent:com.streamingvideo.common_lib.dto.event.PasswordResetRequestedEvent"
+
+    thymeleaf:
+        cache: false
+
+    mail:
+        host: ${MAIL_HOST:smtp.gmail.com}
+        port: ${MAIL_PORT:587}
+        username: ${MAIL_USERNAME:}
+        password: ${MAIL_PASSWORD:}
+        properties:
+            mail:
+                smtp:
+                    auth: true
+                    starttls:
+                        enable: true
 
 app:
     notification:
         digest-interval-minutes: 5
         max-unread: 100
 
-    # Email (SendGrid)
+    # Email
     email:
-        sendgrid:
-            api-key: ${SENDGRID_API_KEY:}
-            from-email: ${MAIL_FROM:no-reply@streaming-video.com}
-            from-name: Streaming Video Platform
-
-    # Push Notification (Firebase FCM)
-    firebase:
-        credentials-path: ${FIREBASE_CREDENTIALS:classpath:firebase-credentials.json}
+        from-email: ${MAIL_FROM:no-reply@streaming-video.com}
+        from-name: Streaming Video Platform
 
     websocket:
         endpoint: /ws
         topic-prefix: /topic/notifications
         user-prefix: /user
+
+eureka:
+    client:
+        service-url:
+            defaultZone: http://${EUREKA_HOST:localhost}:8761/eureka/
+    instance:
+        prefer-ip-address: true

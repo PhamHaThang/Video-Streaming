@@ -75,6 +75,19 @@ public class VideoController {
     }
 
     /**
+     * Get subscription feed — requires authentication.
+     */
+    @GetMapping("/feed/subscriptions")
+    public ResponseEntity<ApiResponse<PageResponse<VideoResponse>>> getSubscriptionFeed(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "12") int size,
+            @RequestHeader(value = AppHeaders.X_USER_ID) UUID userId) {
+
+        PageResponse<VideoResponse> response = videoService.getSubscriptionFeed(userId, page, size);
+        return ResponseEntity.ok(ApiResponse.success("Lấy feed đăng ký thành công", response));
+    }
+
+    /**
      * Get videos by channel — public.
      */
     @GetMapping("/channel/{channelId}")

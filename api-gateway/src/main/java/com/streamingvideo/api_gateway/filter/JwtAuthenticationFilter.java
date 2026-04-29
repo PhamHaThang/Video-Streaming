@@ -70,17 +70,22 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
             return chain.filter(exchange);
         }
 
-        // 2. Extract Authorization header
+        // 2. Extract Authorization header or Query param
+        String token = null;
         String authHeader = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            log.warn("Missing or invalid Authorization header for path: {}", path);
-            return onError(exchange, "Missing or invalid Authorization header",
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            token = authHeader.substring(7);
+        } else if (request.getQueryParams().containsKey("token")) {
+            token = request.getQueryParams().getFirst("token");
+        }
+
+        if (token == null) {
+            log.warn("Missing or invalid Authorization header/token for path: {}", path);
+            return onError(exchange, "Missing or invalid Authorization header/token",
                     HttpStatus.UNAUTHORIZED);
         }
 
         // 3. Validate JWT Token
-        String token = authHeader.substring(7);
-
         if (!jwtUtil.validateToken(token)) {
             log.warn("Invalid or expired JWT token for path: {}", path);
             return onError(exchange, "Invalid or expired token",
