@@ -32,6 +32,12 @@ public interface VideoRepository extends JpaRepository<Video, UUID> {
   // ── Videos theo user (bao gồm PRIVATE) ──
   Page<Video> findByUserId(UUID userId, Pageable pageable);
 
+  Page<Video> findByUserIdAndStatusNot(UUID userId, VideoStatus status, Pageable pageable);
+
+  List<Video> findAllByUserId(UUID userId);
+
+  List<Video> findAllByStatus(VideoStatus status);
+
   // ── Videos theo category ──
   @Query("""
       SELECT v FROM Video v
@@ -52,16 +58,20 @@ public interface VideoRepository extends JpaRepository<Video, UUID> {
 
   // ── Update counters ──
   @Modifying
-  @Query("UPDATE Video v SET v.viewCount = v.viewCount + 1 WHERE v.id = :videoId")
+  @Query("UPDATE Video v SET v.viewCount = COALESCE(v.viewCount, 0L) + 1L WHERE v.id = :videoId")
   void incrementViewCount(@Param("videoId") UUID videoId);
 
   @Modifying
-  @Query("UPDATE Video v SET v.likeCount = v.likeCount + :delta WHERE v.id = :videoId")
+  @Query("UPDATE Video v SET v.likeCount = COALESCE(v.likeCount, 0) + :delta WHERE v.id = :videoId")
   void updateLikeCount(@Param("videoId") UUID videoId, @Param("delta") int delta);
 
   @Modifying
-  @Query("UPDATE Video v SET v.commentCount = v.commentCount + :delta WHERE v.id = :videoId")
+  @Query("UPDATE Video v SET v.commentCount = COALESCE(v.commentCount, 0) + :delta WHERE v.id = :videoId")
   void updateCommentCount(@Param("videoId") UUID videoId, @Param("delta") int delta);
+
+  @Modifying
+  @Query("UPDATE Video v SET v.dislikeCount = COALESCE(v.dislikeCount, 0) + :delta WHERE v.id = :videoId")
+  void updateDislikeCount(@Param("videoId") UUID videoId, @Param("delta") int delta);
 
   boolean existsBySlug(String slug);
 }

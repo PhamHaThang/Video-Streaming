@@ -3,6 +3,8 @@ package com.streamingvideo.notification_service.event;
 import com.streamingvideo.common_lib.constant.KafkaTopics;
 import com.streamingvideo.common_lib.dto.event.ChannelSubscribedEvent;
 import com.streamingvideo.common_lib.dto.event.CommentRepliedEvent;
+import com.streamingvideo.common_lib.dto.event.VideoCommentedEvent;
+import com.streamingvideo.common_lib.dto.event.EmailVerificationRequestedEvent;
 import com.streamingvideo.common_lib.dto.event.PasswordResetRequestedEvent;
 import com.streamingvideo.notification_service.dto.respone.NotificationResponse;
 import com.streamingvideo.notification_service.enums.NotificationType;
@@ -59,6 +61,42 @@ public class NotificationEventConsumer {
         }
     }
 
+    // ───────────────────────── video.commented ─────────────────────────
+
+    /**
+     * video.commented → notify video owner.
+     * Skips self-comments.
+     */
+    @KafkaListener(topics = KafkaTopics.VIDEO_COMMENTED, groupId = "notification-service-group")
+    public void handleVideoCommented(VideoCommentedEvent event) {
+        try {
+            if (event.getVideoOwnerId().equals(event.getCommenterId())) {
+                log.debug("Skipping self-comment notification for user {}", event.getVideoOwnerId());
+                return;
+            }
+
+            NotificationResponse notification = notificationService.createNotification(
+                    event.getVideoOwnerId().toString(),
+                    NotificationType.VIDEO_COMMENT,
+                    event.getCommenterName() + " đã bình luận về video của bạn",
+                    event.getCommentContent(),
+                    null,
+                    "/watch/" + event.getVideoId(),
+                    event.getCommenterId().toString(),
+                    event.getCommenterName(),
+                    event.getCommenterAvatar()
+            );
+
+            if (notification != null) {
+                wsSender.sendToUser(event.getVideoOwnerId().toString(), notification);
+            }
+            log.info("Processed VIDEO_COMMENT notification for user {}", event.getVideoOwnerId());
+        } catch (Exception e) {
+            log.error("Failed to process VIDEO_COMMENTED event (commentId={}): {}",
+                    event.getCommentId(), e.getMessage(), e);
+        }
+    }
+
     // ───────────────────────── channel.subscribed ─────────────────────────
 
     /**
@@ -106,7 +144,7 @@ public class NotificationEventConsumer {
     // ───────────────────────── password.reset.requested ─────────────────────────
 
     /**
-     * password.reset.requested → send reset password email via SendGrid.
+     * password.reset.requested → send reset password email via JavaMail.
      */
     @KafkaListener(topics = KafkaTopics.PASSWORD_RESET_REQUESTED, groupId = "notification-service-group")
     public void handlePasswordResetRequested(PasswordResetRequestedEvent event) {
@@ -116,6 +154,23 @@ public class NotificationEventConsumer {
             log.info("Successfully queued password reset email for email {}", event.getEmail());
         } catch (Exception e) {
             log.error("Failed to process PASSWORD_RESET_REQUESTED event (email={}): {}",
+                    event.getEmail(), e.getMessage(), e);
+        }
+    }
+
+    // ───────────────────────── email.verification.requested ─────────────────────────
+
+    /**
+     * email.verification.requested → send email verification link.
+     */
+    @KafkaListener(topics = KafkaTopics.EMAIL_VERIFICATION_REQUESTED, groupId = "notification-service-group")
+    public void handleEmailVerificationRequested(EmailVerificationRequestedEvent event) {
+        try {
+            log.info("Received EMAIL_VERIFICATION_REQUESTED event for email {}", event.getEmail());
+            emailService.sendVerificationEmail(event.getEmail(), event.getToken(), event.getDisplayName());
+            log.info("Successfully queued verification email for email {}", event.getEmail());
+        } catch (Exception e) {
+            log.error("Failed to process EMAIL_VERIFICATION_REQUESTED event (email={}): {}",
                     event.getEmail(), e.getMessage(), e);
         }
     }

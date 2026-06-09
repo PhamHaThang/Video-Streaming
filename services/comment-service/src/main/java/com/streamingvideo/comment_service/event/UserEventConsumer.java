@@ -51,4 +51,21 @@ public class UserEventConsumer {
         UpdateResult result = mongoTemplate.updateMulti(query, update, Comment.class);
         log.info("Soft-deleted {} comments for video {}", result.getModifiedCount(), videoId);
     }
+
+    /**
+     * Soft-delete all comments when a user is deleted.
+     */
+    @KafkaListener(topics = KafkaTopics.USER_DELETED, groupId = "comment-service-group")
+    public void handleUserDeletedEvent(ConsumerRecord<String, Map<String, Object>> record) {
+        Map<String, Object> event = record.value();
+        if (!event.containsKey("userId")) {
+            log.warn("USER_DELETED event missing userId: {}", event);
+            return;
+        }
+        String userId = event.get("userId").toString();
+        Query query = Query.query(Criteria.where("user.userId").is(userId));
+        Update update = new Update().set("isDeleted", true);
+        UpdateResult result = mongoTemplate.updateMulti(query, update, Comment.class);
+        log.info("Soft-deleted {} comments for deleted user {}", result.getModifiedCount(), userId);
+    }
 }

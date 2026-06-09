@@ -1,5 +1,6 @@
 package com.streamingvideo.video_service.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -13,9 +14,12 @@ import java.util.UUID;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class VideoResponse {
     private UUID videoId;
+    private UUID userId;
     private String title;
+    private String description;
     private String slug;
     private String status;
     private String visibility;
@@ -30,6 +34,14 @@ public class VideoResponse {
     private VideoStats statistics;
     private LocalDateTime publishedAt;
     private LocalDateTime createdAt;
+
+    private UUID channelId;
+    private String channelName;
+    private String channelAvatarUrl;
+    private Long viewCount;
+    private Integer likeCount;
+    private Integer dislikeCount;
+    private Integer commentCount;
 
     @Data
     @Builder

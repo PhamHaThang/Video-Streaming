@@ -8,5 +8,6 @@ public enum NotificationType {
     CHANNEL_SUBSCRIBE,
     VIDEO_LIKE_MILESTONE,
     EMAIL_VERIFICATION,
+    VIDEO_COMMENT,
 }
 

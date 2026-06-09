@@ -4,8 +4,10 @@ import com.streamingvideo.common_lib.dto.response.PageResponse;
 import com.streamingvideo.common_lib.exception.AppException;
 import com.streamingvideo.common_lib.exception.ErrorCode;
 import com.streamingvideo.video_service.client.ChannelClient;
+import com.streamingvideo.video_service.client.ChannelSnapshotResponse;
 import com.streamingvideo.video_service.config.VideoProperties;
 import com.streamingvideo.video_service.dto.request.CreateVideoRequest;
+import com.streamingvideo.video_service.dto.request.VideoQueryRequest;
 import com.streamingvideo.video_service.dto.request.UpdateVideoRequest;
 import com.streamingvideo.video_service.dto.response.VideoResponse;
 import com.streamingvideo.video_service.dto.response.VideoStreamResponse;
@@ -53,8 +55,8 @@ public class VideoServiceImpl implements VideoService {
     // ═══════════════════════════════════════
     @Override
     @Transactional
-    public VideoResponse uploadVideo(MultipartFile file, CreateVideoRequest request, UUID userId, UUID channelId) {
-        // 1. Verify channel ownership
+    public VideoResponse uploadVideo(MultipartFile file, MultipartFile thumbnail, CreateVideoRequest request, UUID userId, UUID channelId) {
+        // 1. Verify channel ownership (non-blocking if channel-service is unreachable)
         if (channelId != null) {
             try {
                 Boolean isOwner = channelClient.checkOwnership(channelId, userId).getBody();
@@ -64,8 +66,9 @@ public class VideoServiceImpl implements VideoService {
             } catch (AppException e) {
                 throw e;
             } catch (Exception e) {
-                log.error("Failed to verify channel ownership for channelId={} userId={}", channelId, userId, e);
-                throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Lỗi kiểm tra quyền sở hữu kênh");
+                // Channel-service unreachable — allow upload to proceed with warning
+                log.warn("Could not verify channel ownership (channelId={}, userId={}). Proceeding with upload. Error: {}",
+                        channelId, userId, e.getMessage());
             }
         }
 
@@ -81,11 +84,15 @@ public class VideoServiceImpl implements VideoService {
                 objectKey,
                 file);
 
-        // 4. Resolve category
+        // 4. Resolve category (by UUID or by slug)
         Category category = null;
         if (request.getCategoryId() != null) {
             category = categoryRepository.findById(request.getCategoryId())
                     .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+        } else if (request.getCategorySlug() != null && !request.getCategorySlug().isBlank()) {
+            category = categoryRepository.findBySlug(request.getCategorySlug()).orElse(null);
+            log.info("Resolved category by slug '{}': {}", request.getCategorySlug(),
+                    category != null ? category.getName() : "not found");
         }
 
         // 5. Resolve tags
@@ -118,7 +125,23 @@ public class VideoServiceImpl implements VideoService {
 
         video = videoRepository.save(video);
 
-        // 8. Publish Kafka event for transcoding
+        // 8a. If a custom thumbnail was provided, upload it now
+        if (thumbnail != null && !thumbnail.isEmpty()) {
+            String contentType = thumbnail.getContentType();
+            if (contentType == null || !contentType.startsWith("image/")) {
+                throw new AppException(ErrorCode.INVALID_FILE_TYPE, "Thumbnail phải là file ảnh");
+            }
+            String thumbnailKey = "thumbnails/" + video.getId() + "/thumbnail.jpg";
+            minioStorageService.uploadFile(
+                    videoProperties.getMinio().getThumbnailBucket(),
+                    thumbnailKey,
+                    thumbnail);
+            video.setThumbnailKey(thumbnailKey);
+            video = videoRepository.save(video);
+            log.info("Custom thumbnail uploaded: {}", thumbnailKey);
+        }
+
+        // 8b. Publish Kafka event for transcoding
         videoEventPublisher.publishVideoUploaded(video, objectKey, file.getContentType());
 
         log.info("Video uploaded successfully: id={}, title='{}'", video.getId(), video.getTitle());
@@ -134,6 +157,7 @@ public class VideoServiceImpl implements VideoService {
         Video video = findVideoOrThrow(videoId);
         VideoResponse response = VideoMapper.toVideoResponse(video);
         enrichWithUrls(response, video);
+        enrichWithChannelInfo(response, video);
         return response;
     }
 
@@ -143,24 +167,67 @@ public class VideoServiceImpl implements VideoService {
         Pageable pageable = buildPageable(page, size, sort);
         Page<Video> videoPage = videoRepository.findByStatusAndVisibility(
                 VideoStatus.READY, VideoVisibility.PUBLIC, pageable);
-        return PageResponse.of(videoPage, video -> {
+        PageResponse<VideoResponse> pageResponse = PageResponse.of(videoPage, video -> {
             VideoResponse r = VideoMapper.toVideoResponse(video);
             enrichWithUrls(r, video);
             return r;
         });
+        enrichBatchWithChannelInfo(pageResponse.getData());
+        return pageResponse;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<VideoResponse> getVideosByIds(VideoQueryRequest request) {
+        if (request == null || request.getIds() == null || request.getIds().isEmpty()) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Danh sách video không được để trống");
+        }
+
+        List<UUID> ids = request.getIds().stream()
+                .distinct()
+                .toList();
+
+        Map<UUID, Video> videosById = new HashMap<>();
+        for (Video video : videoRepository.findAllById(ids)) {
+            if (video.getStatus() != VideoStatus.DELETED) {
+                videosById.put(video.getId(), video);
+            }
+        }
+
+        List<VideoResponse> responses = new ArrayList<>();
+        for (UUID videoId : ids) {
+            Video video = videosById.get(videoId);
+            if (video == null) {
+                continue;
+            }
+            VideoResponse response = VideoMapper.toVideoResponse(video);
+            enrichWithUrls(response, video);
+            responses.add(response);
+        }
+
+        enrichBatchWithChannelInfo(responses);
+        return responses;
     }
 
     @Override
     @Transactional(readOnly = true)
     public PageResponse<VideoResponse> getTrendingVideos(int page, int size, String sort) {
         Pageable pageable = PageRequest.of(page, size);
-        LocalDateTime since = LocalDateTime.now().minusDays(7);
-        List<Video> trending = videoRepository.findTrendingVideos(since, pageable);
-        List<VideoResponse> responses = trending.stream().map(video -> {
+
+        // Cascading fallback: 7d → 30d → 90d to ensure trending is never empty
+        List<Video> trending = List.of();
+        for (int days : new int[]{7, 30, 90}) {
+            LocalDateTime since = LocalDateTime.now().minusDays(days);
+            trending = videoRepository.findTrendingVideos(since, pageable);
+            if (!trending.isEmpty()) break;
+        }
+
+        List<VideoResponse> responses = new ArrayList<>(trending.stream().map(video -> {
             VideoResponse r = VideoMapper.toVideoResponse(video);
             enrichWithUrls(r, video);
             return r;
-        }).toList();
+        }).toList());
+        enrichBatchWithChannelInfo(responses);
         return PageResponse.<VideoResponse>builder()
                 .data(responses)
                 .page(page)
@@ -173,27 +240,45 @@ public class VideoServiceImpl implements VideoService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<VideoResponse> getVideoByChannelId(UUID channelId) {
-        Pageable pageable = PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "createdAt"));
+    public PageResponse<VideoResponse> getVideoByChannelId(UUID channelId, int page, int size, String sort) {
+        Pageable pageable = buildPageable(page, size, sort);
         Page<Video> videoPage = videoRepository.findByChannelIdAndStatusAndVisibility(
                 channelId, VideoStatus.READY, VideoVisibility.PUBLIC, pageable);
-        return PageResponse.of(videoPage, video -> {
+        PageResponse<VideoResponse> pageResponse = PageResponse.of(videoPage, video -> {
             VideoResponse r = VideoMapper.toVideoResponse(video);
             enrichWithUrls(r, video);
             return r;
         });
+        enrichBatchWithChannelInfo(pageResponse.getData());
+        return pageResponse;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<VideoResponse> getVideoByCategory(String categorySlug) {
-        Pageable pageable = PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "createdAt"));
+    public PageResponse<VideoResponse> getVideoByCategory(String categorySlug, int page, int size, String sort) {
+        Pageable pageable = buildPageable(page, size, sort);
         Page<Video> videoPage = videoRepository.findByCategorySlug(categorySlug, pageable);
-        return PageResponse.of(videoPage, video -> {
+        PageResponse<VideoResponse> pageResponse = PageResponse.of(videoPage, video -> {
             VideoResponse r = VideoMapper.toVideoResponse(video);
             enrichWithUrls(r, video);
             return r;
         });
+        enrichBatchWithChannelInfo(pageResponse.getData());
+        return pageResponse;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<VideoResponse> getMyVideos(UUID userId, int page, int size, String sort) {
+        Pageable pageable = buildPageable(page, size, sort);
+        Page<Video> videoPage = videoRepository.findByUserIdAndStatusNot(userId, VideoStatus.DELETED, pageable);
+        PageResponse<VideoResponse> pageResponse = PageResponse.of(videoPage, video -> {
+            VideoResponse r = VideoMapper.toVideoResponse(video);
+            enrichWithUrls(r, video);
+            return r;
+        });
+        enrichBatchWithChannelInfo(pageResponse.getData());
+        return pageResponse;
     }
 
     @Override
@@ -234,11 +319,13 @@ public class VideoServiceImpl implements VideoService {
         Page<Video> videoPage = videoRepository.findByChannelIdInAndStatusAndVisibility(
                 channelIds, VideoStatus.READY, VideoVisibility.PUBLIC, pageable);
 
-        return PageResponse.of(videoPage, video -> {
+        PageResponse<VideoResponse> pageResponse = PageResponse.of(videoPage, video -> {
             VideoResponse r = VideoMapper.toVideoResponse(video);
             enrichWithUrls(r, video);
             return r;
         });
+        enrichBatchWithChannelInfo(pageResponse.getData());
+        return pageResponse;
     }
 
     // ═══════════════════════════════════════
@@ -281,6 +368,48 @@ public class VideoServiceImpl implements VideoService {
         return VideoMapper.toVideoResponse(video);
     }
 
+    @Override
+    @Transactional
+    public VideoResponse updateThumbnail(UUID videoId, MultipartFile thumbnail, UUID userId) {
+        Video video = findVideoOrThrow(videoId);
+        verifyOwnership(video, userId);
+
+        if (thumbnail == null || thumbnail.isEmpty()) {
+            throw new AppException(ErrorCode.INVALID_FILE_TYPE, "File thumbnail không được trống");
+        }
+
+        String contentType = thumbnail.getContentType();
+        if (contentType == null || !contentType.startsWith("image/")) {
+            throw new AppException(ErrorCode.INVALID_FILE_TYPE, "Thumbnail phải là file ảnh");
+        }
+
+        // Delete old thumbnail object if exists
+        if (video.getThumbnailKey() != null) {
+            try {
+                minioStorageService.deleteObject(
+                        videoProperties.getMinio().getThumbnailBucket(),
+                        video.getThumbnailKey());
+            } catch (Exception e) {
+                log.warn("Failed to delete old thumbnail for video {}: {}", videoId, e.getMessage());
+            }
+        }
+
+        // Upload new thumbnail
+        String newThumbnailKey = "thumbnails/" + video.getId() + "/thumbnail-" + UUID.randomUUID() + ".jpg";
+        minioStorageService.uploadFile(
+                videoProperties.getMinio().getThumbnailBucket(),
+                newThumbnailKey,
+                thumbnail);
+
+        video.setThumbnailKey(newThumbnailKey);
+        video = videoRepository.save(video);
+
+        videoEventPublisher.publishVideoMetadataUpdated(video);
+
+        log.info("Video thumbnail updated: id={}", videoId);
+        return VideoMapper.toVideoResponse(video);
+    }
+
     // ═══════════════════════════════════════
     // Delete
     // ═══════════════════════════════════════
@@ -290,11 +419,14 @@ public class VideoServiceImpl implements VideoService {
         Video video = findVideoOrThrow(videoId);
         verifyOwnership(video, userId);
 
+        // Xóa files trong MinIO
+        deleteVideoFilesFromMinio(video);
+
         // Soft delete: set status to DELETED
         video.setStatus(VideoStatus.DELETED);
         videoRepository.save(video);
 
-        // Publish event for cleanup (MinIO files, search index, etc.)
+        // Publish event for cleanup (search index, etc.)
         videoEventPublisher.publishVideoDeleted(video);
 
         log.info("Video soft-deleted: id={}", videoId);
@@ -314,9 +446,13 @@ public class VideoServiceImpl implements VideoService {
 
         String hlsUrl = null;
         if (video.getHlsKey() != null) {
+            // hlsKey is a directory (e.g. hls/<videoId>), append /master.m3u8 for the playlist file
+            String hlsObjectKey = video.getHlsKey().endsWith(".m3u8")
+                    ? video.getHlsKey()
+                    : video.getHlsKey() + "/master.m3u8";
             hlsUrl = minioStorageService.getPresignedUrl(
                     videoProperties.getMinio().getHlsBucket(),
-                    video.getHlsKey(),
+                    hlsObjectKey,
                     Duration.ofHours(2));
         }
 
@@ -410,11 +546,99 @@ public class VideoServiceImpl implements VideoService {
                             Duration.ofHours(2)));
         }
         if (video.getHlsKey() != null) {
+            // hlsKey is a directory (e.g. hls/<videoId>), append /master.m3u8 for the playlist file
+            String hlsObjectKey = video.getHlsKey().endsWith(".m3u8")
+                    ? video.getHlsKey()
+                    : video.getHlsKey() + "/master.m3u8";
             response.setHlsUrl(
                     minioStorageService.getPresignedUrl(
                             videoProperties.getMinio().getHlsBucket(),
-                            video.getHlsKey(),
+                            hlsObjectKey,
                             Duration.ofHours(2)));
+        }
+    }
+
+    /**
+     * Enrich a single video response with channel info (for single-video endpoints).
+     */
+    private void enrichWithChannelInfo(VideoResponse response, Video video) {
+        if (video.getChannelId() == null) return;
+        try {
+            var result = channelClient.getChannelSnapshots(List.of(video.getChannelId()));
+            if (result.getBody() != null) {
+                ChannelSnapshotResponse snap = result.getBody().get(video.getChannelId());
+                if (snap != null) {
+                    applyChannelSnapshot(response, snap);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to fetch channel info for channelId={}: {}", video.getChannelId(), e.getMessage());
+        }
+    }
+
+    /**
+     * Batch-enrich a list of video responses with channel info (for list endpoints).
+     */
+    private void enrichBatchWithChannelInfo(List<VideoResponse> responses) {
+        if (responses == null || responses.isEmpty()) return;
+
+        List<UUID> channelIds = responses.stream()
+                .map(VideoResponse::getChannelId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+
+        if (channelIds.isEmpty()) return;
+
+        try {
+            var result = channelClient.getChannelSnapshots(channelIds);
+            Map<UUID, ChannelSnapshotResponse> snapshots = result.getBody();
+            if (snapshots == null) return;
+
+            for (VideoResponse r : responses) {
+                if (r.getChannelId() != null) {
+                    ChannelSnapshotResponse snap = snapshots.get(r.getChannelId());
+                    if (snap != null) {
+                        applyChannelSnapshot(r, snap);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to batch-fetch channel info: {}", e.getMessage());
+        }
+    }
+
+    private void applyChannelSnapshot(VideoResponse response, ChannelSnapshotResponse snap) {
+        // Set nested channel object
+        response.setChannel(VideoResponse.ChannelSnapshot.builder()
+                .channelId(snap.getChannelId())
+                .channelName(snap.getChannelName())
+                .avatarUrl(snap.getAvatarUrl())
+                .build());
+        // Set flat convenience fields
+        response.setChannelName(snap.getChannelName());
+        response.setChannelAvatarUrl(snap.getAvatarUrl());
+    }
+
+    /**
+     * Xóa tất cả files liên quan đến video trong MinIO (raw, hls, thumbnail).
+     */
+    private void deleteVideoFilesFromMinio(Video video) {
+        try {
+            if (video.getRawFileKey() != null) {
+                minioStorageService.deleteObject(
+                        videoProperties.getMinio().getRawBucket(), video.getRawFileKey());
+            }
+            if (video.getHlsKey() != null) {
+                minioStorageService.deleteObject(
+                        videoProperties.getMinio().getHlsBucket(), video.getHlsKey());
+            }
+            if (video.getThumbnailKey() != null) {
+                minioStorageService.deleteObject(
+                        videoProperties.getMinio().getThumbnailBucket(), video.getThumbnailKey());
+            }
+        } catch (Exception e) {
+            log.warn("Failed to delete video files from MinIO for videoId={}: {}", video.getId(), e.getMessage());
         }
     }
 }

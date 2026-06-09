@@ -33,9 +33,13 @@ public class JwtTokenProvider {
         Date now = new Date();
         Date expiry = new Date(now.getTime() + appProperties.getJwt().getAccessTokenExpirationMs());
 
-        return Jwts.builder().subject(user.getId().toString()).claim("username", user.getUsername())
+        return Jwts.builder().subject(user.getId().toString())
+                .claim("username", user.getUsername())
                 .claim("email", user.getEmail())
-                .claim("roles", user.getRoles().stream().map(Enum::name).collect(Collectors.toList())).issuedAt(now)
+                .claim("displayName", user.getDisplayName())
+                .claim("avatar", user.getAvatarUrl())
+                .claim("roles", user.getRoles().stream().map(Enum::name).collect(Collectors.toList()))
+                .issuedAt(now)
                 .expiration(expiry).signWith(secretKey).compact();
     }
 

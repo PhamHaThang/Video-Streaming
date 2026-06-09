@@ -38,6 +38,7 @@ public class SecurityConfig {
                         // ── Public endpoints ──
                         .requestMatchers("/api/v1/auth/**").permitAll()
                         .requestMatchers("/actuator/**").permitAll()
+                        .requestMatchers("/error").permitAll()
                         // ── Authenticated: /me endpoints (BEFORE public wildcard) ──
                         .requestMatchers("/api/v1/users/me/**").authenticated()
                         .requestMatchers("/api/v1/users/me").authenticated()

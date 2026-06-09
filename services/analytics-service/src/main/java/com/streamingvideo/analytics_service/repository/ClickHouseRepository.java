@@ -22,14 +22,14 @@ public class ClickHouseRepository {
     public VideoOverviewResponse getVideoOverview(UUID videoId, int days) {
         String sql = """
             SELECT
-                SUM(views) AS total_views,
-                SUM(total_watch_seconds) / 3600.0 AS watch_hours,
-                AVG(avg_watch_percent) AS avg_percent,
-                SUM(likes) AS likes,
-                SUM(dislikes) AS dislikes,
-                SUM(comments) AS comments,
-                SUM(unique_viewers) AS unique_viewers
-            FROM mv_daily_video_stats
+                countIf(event_type = 'VIEW') AS total_views,
+                sum(watch_duration) / 3600.0 AS watch_hours,
+                avgIf(watch_percent, event_type = 'PROGRESS' AND watch_percent > 0) AS avg_percent,
+                countIf(event_type = 'LIKE') AS likes,
+                countIf(event_type = 'DISLIKE') AS dislikes,
+                countIf(event_type = 'COMMENT') AS comments,
+                uniqExactIf(user_id, event_type = 'VIEW') AS unique_viewers
+            FROM video_events
             WHERE video_id = ?
               AND event_date >= today() - ?
             """;
@@ -51,9 +51,10 @@ public class ClickHouseRepository {
     public List<TimeSeriesPoint> getVideoViewsTimeSeries(
             UUID videoId, LocalDate start, LocalDate end) {
         String sql = """
-            SELECT event_date, SUM(views) AS views
-            FROM mv_daily_video_stats
+            SELECT event_date, count() AS views
+            FROM video_events
             WHERE video_id = ?
+              AND event_type = 'VIEW'
               AND event_date BETWEEN ? AND ?
             GROUP BY event_date
             ORDER BY event_date
@@ -69,11 +70,11 @@ public class ClickHouseRepository {
     public ChannelOverviewResponse getChannelOverview(UUID channelId, int days) {
         String sql = """
             SELECT
-                SUM(total_views) AS views,
-                SUM(total_watch_seconds) / 3600.0 AS watch_hours,
-                SUM(new_subscribers) AS subs,
-                SUM(unique_viewers) AS unique_v
-            FROM mv_daily_channel_stats
+                countIf(event_type = 'VIEW') AS views,
+                sum(watch_duration) / 3600.0 AS watch_hours,
+                countIf(event_type = 'SUBSCRIBE') - countIf(event_type = 'UNSUBSCRIBE') AS subs,
+                uniqExactIf(user_id, event_type = 'VIEW') AS unique_v
+            FROM video_events
             WHERE channel_id = ?
               AND event_date >= today() - ?
             """;
@@ -92,8 +93,9 @@ public class ClickHouseRepository {
     public List<TimeSeriesPoint> getChannelSubscriberGrowth(
             UUID channelId, LocalDate start, LocalDate end) {
         String sql = """
-            SELECT event_date, SUM(new_subscribers) AS subs
-            FROM mv_daily_channel_stats
+            SELECT event_date, 
+                   countIf(event_type = 'SUBSCRIBE') - countIf(event_type = 'UNSUBSCRIBE') AS subs
+            FROM video_events
             WHERE channel_id = ?
               AND event_date BETWEEN ? AND ?
             GROUP BY event_date
@@ -108,9 +110,10 @@ public class ClickHouseRepository {
     public List<TimeSeriesPoint> getChannelViewsTimeSeries(
             UUID channelId, LocalDate start, LocalDate end) {
         String sql = """
-            SELECT event_date, SUM(total_views) AS views
-            FROM mv_daily_channel_stats
+            SELECT event_date, count() AS views
+            FROM video_events
             WHERE channel_id = ?
+              AND event_type = 'VIEW'
               AND event_date BETWEEN ? AND ?
             GROUP BY event_date
             ORDER BY event_date

@@ -32,6 +32,9 @@ psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-E
 
     \c reaction_db
     CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+    \c recommendation_db
+    CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 EOSQL
 
 echo "All databases created successfully!"

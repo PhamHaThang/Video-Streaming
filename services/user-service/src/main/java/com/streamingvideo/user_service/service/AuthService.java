@@ -19,4 +19,6 @@ public interface AuthService {
     void resetPassword(ResetPasswordRequest resetPasswordRequest);
 
     void verifyEmail(String token);
+
+    void requestVerificationEmail(UUID userId);
 }

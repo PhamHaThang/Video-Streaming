@@ -37,6 +37,7 @@ public class SecurityConfig {
                         // ── Public endpoints ──
                         .requestMatchers(HttpMethod.GET, "/api/v1/comments/**").permitAll()
                         .requestMatchers("/actuator/**").permitAll()
+                        .requestMatchers("/error").permitAll()
                         // ── Authenticated endpoints ──
                         .anyRequest().authenticated())
                 .addFilterBefore(gatewayHeaderFilter,

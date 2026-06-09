@@ -121,14 +121,22 @@ class CollaborativeFilteringRecommender:
             return []
 
         item_idx = self.item_map[video_id]
-        item_indices, scores = self.model.similar_items(item_idx, N=top_k + 1)
+        # Request extra items to account for filtering
+        item_indices, scores = self.model.similar_items(item_idx, N=top_k + 5)
 
-        return [
-            {
-                "video_id": self.reverse_item_map[idx],
+        results = []
+        for idx, score in zip(item_indices, scores):
+            if idx not in self.reverse_item_map:
+                continue
+            vid = self.reverse_item_map[idx]
+            # Exclude self and non-positive scores
+            if vid == video_id or score <= 0.0:
+                continue
+            results.append({
+                "video_id": vid,
                 "score": float(score),
                 "reason": "collaborative_similar",
-            }
-            for idx, score in zip(item_indices[1:], scores[1:])  # skip self
-            if idx in self.reverse_item_map
-        ]
+            })
+            if len(results) >= top_k:
+                break
+        return results

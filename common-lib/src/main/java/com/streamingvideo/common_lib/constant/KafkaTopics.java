@@ -20,6 +20,7 @@ public class KafkaTopics {
 
     // Channel
     public static final String CHANNEL_CREATED = "channel.created";
+    public static final String CHANNEL_UPDATED = "channel.updated";
     public static final String CHANNEL_SUBSCRIBED = "channel.subscribed";
     public static final String CHANNEL_UNSUBSCRIBED = "channel.unsubscribed";
 
@@ -28,6 +29,7 @@ public class KafkaTopics {
     public static final String COMMENT_REPLIED = "comment.replied";
     public static final String COMMENT_MENTION = "comment.mention";
     public static final String COMMENT_DELETED = "comment.deleted";
+    public static final String VIDEO_COMMENTED = "video.commented";
 
     // Reaction & Analytics
     public static final String REACTION_CHANGED = "reaction.changed";

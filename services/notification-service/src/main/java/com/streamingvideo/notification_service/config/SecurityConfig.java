@@ -35,6 +35,7 @@ public class SecurityConfig {
                         // ── Public endpoints ──
                         .requestMatchers("/ws/**").permitAll()   // WebSocket handshake
                         .requestMatchers("/actuator/**").permitAll()
+                        .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(gatewayHeaderFilter,
                         UsernamePasswordAuthenticationFilter.class);

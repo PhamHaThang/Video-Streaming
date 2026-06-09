@@ -12,7 +12,7 @@ spring:
 
 app:
   clickhouse:
-    url: jdbc:clickhouse://${CLICKHOUSE_HOST:localhost}:${CLICKHOUSE_PORT:8123}/analytics_db
+    url: jdbc:clickhouse://${CLICKHOUSE_HOST:localhost}:${CLICKHOUSE_PORT:8123}/analytics_db?custom_http_params=enable_http_compression=0
     username: ${CLICKHOUSE_USERNAME:default}
     password: ${CLICKHOUSE_PASSWORD:}
 

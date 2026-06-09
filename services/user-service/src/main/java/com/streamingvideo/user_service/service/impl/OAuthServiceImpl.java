@@ -41,6 +41,7 @@ public class OAuthServiceImpl implements OAuthService {
                         "code", authorizationCode,
                         "client_id", appProperties.getOauth2().getGoogle().getClientId(),
                         "client_secret", appProperties.getOauth2().getGoogle().getClientSecret(),
+                        "redirect_uri", appProperties.getOauth2().getGoogle().getRedirectUri(),
                         "grant_type", "authorization_code"
                 ))
                 .retrieve()
@@ -99,7 +100,8 @@ public class OAuthServiceImpl implements OAuthService {
                 .bodyValue(Map.of(
                         "code", authorizationCode,
                         "client_id", appProperties.getOauth2().getGithub().getClientId(),
-                        "client_secret", appProperties.getOauth2().getGithub().getClientSecret()
+                        "client_secret", appProperties.getOauth2().getGithub().getClientSecret(),
+                        "redirect_uri", appProperties.getOauth2().getGithub().getRedirectUri()
                         ))
                 .retrieve()
                 .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>() {

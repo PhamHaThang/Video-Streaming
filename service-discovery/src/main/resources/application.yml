@@ -16,19 +16,25 @@ spring:
 
 eureka:
   instance:
-    hostname: localhost
-    prefer-ip-address: true
+    hostname: ${EUREKA_HOST:localhost}
+    prefer-ip-address: false
+    appname: service-discovery
 
   client:
     register-with-eureka: false
     fetch-registry: false
     service-url:
-      defaultZone: http://${spring.security.user.name}:${spring.security.user.password}@localhost:${server.port}/eureka/
+      defaultZone: http://${spring.security.user.name}:${spring.security.user.password}@${EUREKA_HOST:localhost}:${server.port}/eureka/
 
   server:
     enable-self-preservation: false
     eviction-interval-timer-in-ms: 5000
     response-cache-update-interval-ms: 5000
+    # Prevent replication timeout on single-node
+    wait-time-in-ms-when-sync-empty: 0
+    number-of-replication-retries: 0
+    peer-node-read-timeout-ms: 5000
+    peer-node-connect-timeout-ms: 5000
 
 # Actuator
 management:

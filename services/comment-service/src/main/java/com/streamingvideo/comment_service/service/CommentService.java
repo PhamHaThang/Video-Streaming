@@ -13,7 +13,7 @@ public interface CommentService {
 
     CommentResponse updateComment(String commentId, String userId, UpdateCommentRequest request);
 
-    void deleteComment(String commentId, String userId);
+    void deleteComment(String commentId, String userId, String roles);
 
     CommentResponse togglePinComment(String commentId, String videoId);
 

@@ -17,4 +17,5 @@ public class CategoryResponse {
     private String slug;
     private String description;
     private String iconUrl;
+    private Integer sortOrder;
 }

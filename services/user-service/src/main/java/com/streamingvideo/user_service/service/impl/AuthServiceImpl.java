@@ -61,23 +61,7 @@ public class AuthServiceImpl implements AuthService {
                 .build();
         user = userRepository.save(user);
 
-        // 3. Tao email verification token
-        EmailVerificationToken verificationToken = EmailVerificationToken.builder()
-                .user(user)
-                .token(UUID.randomUUID().toString())
-                .expiresAt(LocalDateTime.now().plusHours(24))
-                .build();
-        emailVerificationTokenRepository.save(verificationToken);
-
-        // 4. Publish email verification event (Notification Service sẽ gửi email)
-        userEventPublisher.publishEmailVerificationRequested(
-                EmailVerificationRequestedEvent.builder()
-                        .email(user.getEmail())
-                        .token(verificationToken.getToken())
-                        .displayName(user.getDisplayName())
-                        .build());
-
-        // 5. Publish Kafka event
+        // 3. Publish Kafka event
         userEventPublisher.publishUserRegistered(UserRegisteredEvent.builder()
                 .userId(user.getId())
                 .username(user.getUsername())
@@ -86,7 +70,7 @@ public class AuthServiceImpl implements AuthService {
                 .createdAt(user.getCreatedAt())
                 .build());
 
-        // 6. Tạo JWT pair
+        // 4. Tạo JWT pair
         log.info("User registered successfully: {}", user.getUsername());
         return tokenService.createTokenPair(user);
     }
@@ -175,5 +159,37 @@ public class AuthServiceImpl implements AuthService {
         verificationToken.setUser(user);
         emailVerificationTokenRepository.save(verificationToken);
         log.info("Email verified for user: {}", user.getEmail());
+    }
+
+    @Override
+    @Transactional
+    public void requestVerificationEmail(UUID userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+
+        if (user.getEmailVerified()) {
+            throw new AppException(ErrorCode.EMAIL_ALREADY_VERIFIED);
+        }
+
+        // Xoa token cu (neu co)
+        emailVerificationTokenRepository.deleteByUser(user);
+
+        // Tao token moi
+        EmailVerificationToken verificationToken = EmailVerificationToken.builder()
+                .user(user)
+                .token(UUID.randomUUID().toString())
+                .expiresAt(LocalDateTime.now().plusHours(24))
+                .build();
+        emailVerificationTokenRepository.save(verificationToken);
+
+        // Publish email verification event
+        userEventPublisher.publishEmailVerificationRequested(
+                EmailVerificationRequestedEvent.builder()
+                        .email(user.getEmail())
+                        .token(verificationToken.getToken())
+                        .displayName(user.getDisplayName())
+                        .build());
+
+        log.info("Verification email requested for user: {}", user.getEmail());
     }
 }

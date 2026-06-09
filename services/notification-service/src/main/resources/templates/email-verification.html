@@ -1,0 +1,140 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Xác thực địa chỉ email</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        background-color: #f4f4f4;
+        color: #333333;
+        margin: 0;
+        padding: 0;
+      }
+
+      .container {
+        max-width: 600px;
+        margin: 40px auto;
+        background-color: #ffffff;
+        border-radius: 8px;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        overflow: hidden;
+      }
+
+      .header {
+        background-color: #e50914;
+        color: white;
+        padding: 20px;
+        text-align: center;
+      }
+
+      .header h1 {
+        margin: 0;
+        font-size: 24px;
+      }
+
+      .content {
+        padding: 30px;
+        line-height: 1.6;
+      }
+
+      .content p {
+        margin-bottom: 20px;
+      }
+
+      .btn-container {
+        text-align: center;
+        margin: 30px 0;
+      }
+
+      .btn-verify {
+        display: inline-block;
+        padding: 14px 36px;
+        background-color: #e50914;
+        color: #ffffff !important;
+        text-decoration: none;
+        border-radius: 6px;
+        font-size: 16px;
+        font-weight: bold;
+        letter-spacing: 0.5px;
+      }
+
+      .link-fallback {
+        margin-top: 20px;
+        padding: 14px;
+        background-color: #f9f9f9;
+        border-radius: 6px;
+        border: 1px dashed #cccccc;
+        word-break: break-all;
+        font-size: 12px;
+        color: #555555;
+      }
+
+      .expiry-note {
+        text-align: center;
+        font-size: 13px;
+        color: #888888;
+        margin-top: -10px;
+      }
+
+      .footer {
+        background-color: #f4f4f4;
+        color: #777;
+        text-align: center;
+        padding: 15px;
+        font-size: 12px;
+        border-top: 1px solid #ddd;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>Xác thực địa chỉ email</h1>
+      </div>
+
+      <div class="content">
+        <p>
+          Xin chào
+          <strong th:text="${displayName}">Người dùng</strong>,
+        </p>
+
+        <p>
+          Cảm ơn bạn đã đăng ký tài khoản tại <strong>Streaming Video Platform</strong>.
+          Vui lòng xác thực địa chỉ email của bạn bằng cách nhấn vào nút bên dưới:
+        </p>
+
+        <div class="btn-container">
+          <a th:href="${verifyUrl}" href="#" class="btn-verify">
+            Xác thực email ngay
+          </a>
+        </div>
+
+        <p class="expiry-note">Liên kết này sẽ hết hạn sau <strong>24 giờ</strong>.</p>
+
+        <p>Nếu nút trên không hoạt động, bạn có thể sao chép và dán liên kết sau vào trình duyệt:</p>
+
+        <div class="link-fallback">
+          <span th:text="${verifyUrl}">http://localhost:3000/verify-email?token=...</span>
+        </div>
+
+        <p>
+          Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email này. Tài khoản của bạn
+          sẽ không bị ảnh hưởng.
+        </p>
+
+        <p>
+          Trân trọng,<br />
+          Đội ngũ Streaming Video Platform
+        </p>
+      </div>
+
+      <div class="footer">
+        &copy;
+        <span th:text="${#dates.year(#dates.createNow())}"></span>
+        Streaming Video Platform. Bảo lưu mọi quyền.
+      </div>
+    </div>
+  </body>
+</html>

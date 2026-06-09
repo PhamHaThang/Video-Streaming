@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.net.URLDecoder;
 import java.util.UUID;
 
 @RestController
@@ -25,13 +26,21 @@ public class CommentController {
     @PostMapping
     public ResponseEntity<ApiResponse<CommentResponse>> createComment(
             @RequestHeader(AppHeaders.X_USER_ID) UUID userId,
-            @RequestHeader(AppHeaders.X_USER_DISPLAY_NAME) String displayName,
+            @RequestHeader(value = AppHeaders.X_USER_DISPLAY_NAME, required = false, defaultValue = "User") String displayName,
             @RequestHeader(value = AppHeaders.X_USER_AVATAR, required = false) String avatarUrl,
             @Valid @RequestBody CreateCommentRequest request) {
+        
+        String decodedDisplayName = displayName;
+        try {
+            decodedDisplayName = URLDecoder.decode(displayName, java.nio.charset.StandardCharsets.UTF_8.name());
+        } catch (Exception e) {
+            // Fallback to original if decoding fails
+        }
+
         CommentResponse commentResponse = commentService.createComment(
                 UserSnapshot.builder()
                         .userId(userId.toString())
-                        .displayName(displayName)
+                        .displayName(decodedDisplayName)
                         .avatarUrl(avatarUrl)
                         .build(),
                 request);
@@ -67,8 +76,9 @@ public class CommentController {
     @DeleteMapping("/{commentId}")
     public ResponseEntity<ApiResponse<Void>> deleteComment(
             @PathVariable String commentId,
-            @RequestHeader(AppHeaders.X_USER_ID) String userId) {
-        commentService.deleteComment(commentId, userId);
+            @RequestHeader(AppHeaders.X_USER_ID) String userId,
+            @RequestHeader(value = AppHeaders.X_USER_ROLE, required = false, defaultValue = "") String roles) {
+        commentService.deleteComment(commentId, userId, roles);
         return ResponseEntity.ok(ApiResponse.success("Xóa comment thành công", null));
     }
     @PostMapping("/{commentId}/pin")

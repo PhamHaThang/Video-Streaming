@@ -4,6 +4,7 @@ import com.streamingvideo.common_lib.constant.AppHeaders;
 import com.streamingvideo.common_lib.dto.response.ApiResponse;
 import com.streamingvideo.common_lib.dto.response.PageResponse;
 import com.streamingvideo.video_service.dto.request.CreateVideoRequest;
+import com.streamingvideo.video_service.dto.request.VideoQueryRequest;
 import com.streamingvideo.video_service.dto.request.UpdateVideoRequest;
 import com.streamingvideo.video_service.dto.response.VideoResponse;
 import com.streamingvideo.video_service.service.VideoService;
@@ -16,6 +17,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -30,12 +32,13 @@ public class VideoController {
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<VideoResponse>> uploadVideo(
             @RequestPart("file") MultipartFile file,
+            @RequestPart(value = "thumbnail", required = false) MultipartFile thumbnail,
             @Valid @RequestPart("metadata") CreateVideoRequest request,
             @RequestHeader(value = AppHeaders.X_CHANNEL_ID, required = false) UUID channelId,
             Authentication authentication) {
 
         UUID userId = UUID.fromString(authentication.getName());
-        VideoResponse response = videoService.uploadVideo(file, request, userId, channelId);
+        VideoResponse response = videoService.uploadVideo(file, thumbnail, request, userId, channelId);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.created("Video upload thành công", response));
     }
@@ -63,6 +66,18 @@ public class VideoController {
     }
 
     /**
+     * Get many videos by id — authenticated so user-bound pages can resolve private
+     * context if needed.
+     */
+    @PostMapping("/batch")
+    public ResponseEntity<ApiResponse<List<VideoResponse>>> getVideosByIds(
+            @Valid @RequestBody VideoQueryRequest request) {
+
+        return ResponseEntity.ok(ApiResponse.success("Lấy danh sách video thành công",
+                videoService.getVideosByIds(request)));
+    }
+
+    /**
      * Get trending videos — public.
      */
     @GetMapping("/trending")
@@ -81,8 +96,9 @@ public class VideoController {
     public ResponseEntity<ApiResponse<PageResponse<VideoResponse>>> getSubscriptionFeed(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size,
-            @RequestHeader(value = AppHeaders.X_USER_ID) UUID userId) {
+            Authentication authentication) {
 
+        UUID userId = UUID.fromString(authentication.getName());
         PageResponse<VideoResponse> response = videoService.getSubscriptionFeed(userId, page, size);
         return ResponseEntity.ok(ApiResponse.success("Lấy feed đăng ký thành công", response));
     }
@@ -92,9 +108,12 @@ public class VideoController {
      */
     @GetMapping("/channel/{channelId}")
     public ResponseEntity<ApiResponse<PageResponse<VideoResponse>>> getVideosByChannel(
-            @PathVariable UUID channelId) {
+            @PathVariable UUID channelId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "12") int size,
+            @RequestParam(defaultValue = "newest") String sort) {
 
-        PageResponse<VideoResponse> response = videoService.getVideoByChannelId(channelId);
+        PageResponse<VideoResponse> response = videoService.getVideoByChannelId(channelId, page, size, sort);
         return ResponseEntity.ok(ApiResponse.success("Lấy video theo kênh thành công", response));
     }
 
@@ -103,10 +122,28 @@ public class VideoController {
      */
     @GetMapping("/category/{slug}")
     public ResponseEntity<ApiResponse<PageResponse<VideoResponse>>> getVideosByCategory(
-            @PathVariable String slug) {
+            @PathVariable String slug,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "12") int size,
+            @RequestParam(defaultValue = "newest") String sort) {
 
-        PageResponse<VideoResponse> response = videoService.getVideoByCategory(slug);
+        PageResponse<VideoResponse> response = videoService.getVideoByCategory(slug, page, size, sort);
         return ResponseEntity.ok(ApiResponse.success("Lấy video theo danh mục thành công", response));
+    }
+
+    /**
+     * Get my videos — requires authentication.
+     */
+    @GetMapping("/me")
+    public ResponseEntity<ApiResponse<PageResponse<VideoResponse>>> getMyVideos(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "12") int size,
+            @RequestParam(defaultValue = "newest") String sort,
+            Authentication authentication) {
+
+        UUID userId = UUID.fromString(authentication.getName());
+        PageResponse<VideoResponse> response = videoService.getMyVideos(userId, page, size, sort);
+        return ResponseEntity.ok(ApiResponse.success("Lấy video của tôi thành công", response));
     }
 
     /**
@@ -121,6 +158,20 @@ public class VideoController {
         UUID userId = UUID.fromString(authentication.getName());
         VideoResponse response = videoService.updateVideo(videoId, request, userId);
         return ResponseEntity.ok(ApiResponse.success("Update video thành công", response));
+    }
+
+    /**
+     * Update video thumbnail — requires authentication + ownership.
+     */
+    @PutMapping(value = "/{videoId}/thumbnail", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<VideoResponse>> updateThumbnail(
+            @PathVariable UUID videoId,
+            @RequestPart("thumbnail") MultipartFile thumbnail,
+            Authentication authentication) {
+
+        UUID userId = UUID.fromString(authentication.getName());
+        VideoResponse response = videoService.updateThumbnail(videoId, thumbnail, userId);
+        return ResponseEntity.ok(ApiResponse.success("Cập nhật ảnh thu nhỏ thành công", response));
     }
 
     /**

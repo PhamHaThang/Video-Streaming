@@ -36,9 +36,11 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // ── Public endpoints ──
                         .requestMatchers(HttpMethod.GET, "/api/v1/reactions/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/reactions/videos/*/view").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/views/**").permitAll()
                         .requestMatchers("/api/v1/stream/**").permitAll()
                         .requestMatchers("/actuator/**").permitAll()
+                        .requestMatchers("/error").permitAll()
                         // ── Authenticated endpoints ──
                         .anyRequest().authenticated())
                 .addFilterBefore(gatewayHeaderFilter,

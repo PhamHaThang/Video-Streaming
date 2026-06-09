@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Set;
 import java.util.UUID;
@@ -43,6 +44,7 @@ public class SubscriberCountService {
     /**
      * Sync Redis counters → PostgreSQL
      */
+    @Transactional
     @Scheduled(fixedRate = 300_000) // 5 phút
     public void syncToDB() {
         Set<String> keys = redisTemplate.keys(KEY_PREFIX + "*");

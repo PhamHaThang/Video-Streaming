@@ -86,19 +86,23 @@ public class TranscodingServiceImpl implements TranscodingService {
             generateMasterPlaylist(profiles, workDir);
             log.info("[{}] Step 6.1: Generated master.m3u8", videoId);
 
-            // 6.2 Extract thumbnail
-            int thumbnailTime = Math.max(1, (int) (probe.getDuration() * 0.25));
-            Path thumbnailFile = workDir.resolve("thumbnail.jpg");
-            ffmpegService.extractThumbnail(rawFile, thumbnailFile, thumbnailTime);
-            log.info("[{}] Step 6.2: Extracted thumbnail at {}s", videoId, thumbnailTime);
-
-            // 6.3 Upload thumbnail lên MinIO
+            // 6.2 Extract thumbnail (skip if a custom one was already uploaded)
             String thumbnailKey = "thumbnails/" + videoId + "/thumbnail.jpg";
-            minioStorage.uploadFile(
-                    properties.getMinio().getThumbnailBucket(),
-                    thumbnailKey,
-                    thumbnailFile);
-            log.info("[{}] Step 6.3: Uploaded thumbnail to MinIO", videoId);
+            if (minioStorage.fileExists(properties.getMinio().getThumbnailBucket(), thumbnailKey)) {
+                log.info("[{}] Step 6.2: Custom thumbnail detected in MinIO — skipping FFmpeg extraction", videoId);
+            } else {
+                int thumbnailTime = Math.max(1, (int) (probe.getDuration() * 0.25));
+                Path thumbnailFile = workDir.resolve("thumbnail.jpg");
+                ffmpegService.extractThumbnail(rawFile, thumbnailFile, thumbnailTime);
+                log.info("[{}] Step 6.2: Extracted thumbnail at {}s", videoId, thumbnailTime);
+
+                // 6.3 Upload thumbnail lên MinIO
+                minioStorage.uploadFile(
+                        properties.getMinio().getThumbnailBucket(),
+                        thumbnailKey,
+                        thumbnailFile);
+                log.info("[{}] Step 6.3: Uploaded thumbnail to MinIO", videoId);
+            }
 
             // 7. Upload HLS files lên MinIO
             String hlsKey = "hls/" + videoId;

@@ -2,6 +2,7 @@ package com.streamingvideo.analytics_service.event;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.streamingvideo.analytics_service.cache.VideoChannelCache;
 import com.streamingvideo.analytics_service.config.AnalyticsProperties;
 import com.streamingvideo.analytics_service.model.VideoEvent;
 import com.streamingvideo.common_lib.constant.KafkaTopics;
@@ -36,6 +37,7 @@ public class AnalyticsEventConsumer {
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
     private final AnalyticsProperties analyticsProperties;
+    private final VideoChannelCache videoChannelCache;
 
     private final List<VideoEvent> buffer = Collections.synchronizedList(new ArrayList<>());
 
@@ -44,11 +46,13 @@ public class AnalyticsEventConsumer {
      */
     @KafkaListener(
             topics = {
+                    KafkaTopics.VIDEO_UPLOADED,
                     KafkaTopics.VIEW_RECORDED,
                     KafkaTopics.REACTION_CHANGED,
                     KafkaTopics.WATCH_PROGRESS,
                     KafkaTopics.COMMENT_CREATED,
-                    KafkaTopics.CHANNEL_SUBSCRIBED
+                    KafkaTopics.CHANNEL_SUBSCRIBED,
+                    KafkaTopics.CHANNEL_UNSUBSCRIBED
             },
             groupId = "analytics-service-group"
     )
@@ -118,40 +122,71 @@ public class AnalyticsEventConsumer {
         try {
             JsonNode json = objectMapper.readTree(payload);
             return switch (topic) {
-                case KafkaTopics.VIEW_RECORDED -> VideoEvent.builder()
-                        .eventType("VIEW")
-                        .videoId(uuidOrNull(json, "videoId"))
-                        .userId(uuidOrNull(json, "userId"))
-                        .build();
+                case KafkaTopics.VIDEO_UPLOADED -> {
+                    // Cache videoId → channelId mapping (no event inserted)
+                    UUID videoId = uuidOrNull(json, "videoId");
+                    UUID channelId = uuidOrNull(json, "channelId");
+                    if (videoId != null && channelId != null) {
+                        videoChannelCache.put(videoId, channelId);
+                        log.info("Cached video→channel mapping: {} → {}", videoId, channelId);
+                    }
+                    yield null; // No event to insert for VIDEO_UPLOADED
+                }
+
+                case KafkaTopics.VIEW_RECORDED -> {
+                    UUID videoId = uuidOrNull(json, "videoId");
+                    yield VideoEvent.builder()
+                            .eventType("VIEW")
+                            .videoId(videoId)
+                            .channelId(videoChannelCache.resolve(videoId))
+                            .userId(uuidOrNull(json, "userId"))
+                            .build();
+                }
 
                 case KafkaTopics.REACTION_CHANGED -> {
                     String reaction = textOrNull(json, "reaction");
                     String eventType = "NONE".equals(reaction) ? null : reaction; // LIKE or DISLIKE
                     if (eventType == null) yield null; // skip NONE reactions
+                    UUID videoId = uuidOrNull(json, "videoId");
                     yield VideoEvent.builder()
                             .eventType(eventType)
-                            .videoId(uuidOrNull(json, "videoId"))
+                            .videoId(videoId)
+                            .channelId(videoChannelCache.resolve(videoId))
                             .userId(uuidOrNull(json, "userId"))
                             .build();
                 }
 
-                case KafkaTopics.WATCH_PROGRESS -> VideoEvent.builder()
-                        .eventType("VIEW")
-                        .videoId(uuidOrNull(json, "videoId"))
-                        .userId(uuidOrNull(json, "userId"))
-                        .watchDuration(json.has("watchDuration") ? json.get("watchDuration").asInt() : 0)
-                        .totalDuration(json.has("totalDuration") ? json.get("totalDuration").asInt() : 0)
-                        .watchPercent(json.has("watchPercent") ? (float) json.get("watchPercent").asDouble() : 0f)
-                        .build();
+                case KafkaTopics.WATCH_PROGRESS -> {
+                    UUID videoId = uuidOrNull(json, "videoId");
+                    yield VideoEvent.builder()
+                            .eventType("PROGRESS")
+                            .videoId(videoId)
+                            .channelId(videoChannelCache.resolve(videoId))
+                            .userId(uuidOrNull(json, "userId"))
+                            .watchDuration(json.has("watchDuration") ? json.get("watchDuration").asInt() : 0)
+                            .totalDuration(json.has("totalDuration") ? json.get("totalDuration").asInt() : 0)
+                            .watchPercent(json.has("watchPercent") ? (float) json.get("watchPercent").asDouble() : 0f)
+                            .build();
+                }
 
-                case KafkaTopics.COMMENT_CREATED -> VideoEvent.builder()
-                        .eventType("COMMENT")
-                        .videoId(uuidOrNull(json, "videoId"))
-                        .userId(uuidOrNull(json, "userId"))
-                        .build();
+                case KafkaTopics.COMMENT_CREATED -> {
+                    UUID videoId = uuidOrNull(json, "videoId");
+                    yield VideoEvent.builder()
+                            .eventType("COMMENT")
+                            .videoId(videoId)
+                            .channelId(videoChannelCache.resolve(videoId))
+                            .userId(uuidOrNull(json, "userId"))
+                            .build();
+                }
 
                 case KafkaTopics.CHANNEL_SUBSCRIBED -> VideoEvent.builder()
                         .eventType("SUBSCRIBE")
+                        .channelId(uuidOrNull(json, "channelId"))
+                        .userId(uuidOrNull(json, "subscriberId"))
+                        .build();
+
+                case KafkaTopics.CHANNEL_UNSUBSCRIBED -> VideoEvent.builder()
+                        .eventType("UNSUBSCRIBE")
                         .channelId(uuidOrNull(json, "channelId"))
                         .userId(uuidOrNull(json, "subscriberId"))
                         .build();

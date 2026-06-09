@@ -1,0 +1,860 @@
+# ═══════════════════════════════════════════════════════════════
+# Xemi - Docker Compose (Optimized)
+# ═══════════════════════════════════════════════════════════════
+# Usage:
+#   docker compose up -d                          # Core services only
+#   docker compose --profile full up -d           # All services
+#   docker compose --profile monitoring up -d     # Core + monitoring UIs
+#   docker compose --profile full --profile monitoring up -d  # Everything
+#   docker compose down -v                        # Stop + remove volumes
+#
+# Profiles:
+#   (default)   → infra + platform + essential business services (~5.5GB)
+#   full        → adds analytics, search, transcoding, recommendation (~9GB)
+#   monitoring  → adds Kafka UI, Redis Commander, pgAdmin
+# ═══════════════════════════════════════════════════════════════
+
+x-java-service-defaults: &java-defaults
+  restart: unless-stopped
+  networks:
+    - streaming-network
+
+x-java-env: &java-env
+  SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+  EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USERNAME:-eureka}:${EUREKA_PASSWORD:-eureka}@service-discovery:8761/eureka/
+  JWT_SECRET: ${JWT_SECRET:-dGhpc0lzQVNlY3JldEtleUZvckpXVEF1dGhlbnRpY2F0aW9uMTIzNDU2Nzg5MA==}
+
+x-java-opts-light: &java-opts-light
+  JAVA_OPTS: -Xms64m -Xmx256m -XX:+UseSerialGC -XX:MaxMetaspaceSize=128m
+
+x-java-opts-medium: &java-opts-medium
+  JAVA_OPTS: -Xms96m -Xmx320m -XX:+UseSerialGC -XX:MaxMetaspaceSize=150m
+
+x-postgres-env: &postgres-env
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: 5432
+  POSTGRES_USERNAME: ${POSTGRES_USER:-postgres}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+
+x-mongo-env: &mongo-env
+  MONGO_HOST: mongodb
+  MONGO_PORT: 27017
+  MONGO_USER: ${MONGO_USER:-mongo_user}
+  MONGO_PASSWORD: ${MONGO_PASSWORD:-mongo_password}
+
+x-redis-env: &redis-env
+  REDIS_HOST: redis
+  REDIS_PORT: 6379
+  REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_password}
+
+x-kafka-env: &kafka-env
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  KAFKA_SERVERS: kafka:9092
+
+x-minio-env: &minio-env
+  MINIO_ENDPOINT: http://minio:9000
+  MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-http://localhost:9000}
+  MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+  MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
+
+x-healthcheck-defaults: &healthcheck-defaults
+  interval: 30s
+  timeout: 10s
+  retries: 5
+  start_period: 60s
+
+services:
+  # ═══════════════════════════════════════
+  #  INFRASTRUCTURE (always started)
+  # ═══════════════════════════════════════
+
+  # ── PostgreSQL 14 ──
+  postgres:
+    image: postgres:14-alpine
+    container_name: streaming-postgres
+    restart: unless-stopped
+    ports: # NOT exposed in production — internal only
+      - "${POSTGRES_PORT:-5432}:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./scripts/init-multiple-dbs.sh:/docker-entrypoint-initdb.d/init-multiple-dbs.sh
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    networks:
+      - streaming-network
+
+  # ── MongoDB 7 ──
+  mongodb:
+    image: mongo:7
+    container_name: streaming-mongodb
+    restart: unless-stopped
+    ports: # NOT exposed in production — internal only
+      - "${MONGO_PORT:-27017}:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-mongo_user}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-mongo_password}
+    volumes:
+      - mongodb-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 350M
+    networks:
+      - streaming-network
+
+  # ── Redis 7 ──
+  redis:
+    image: redis:7-alpine
+    container_name: streaming-redis
+    restart: unless-stopped
+    # ports: # NOT exposed in production — internal only
+    #   - "${REDIS_PORT:-6379}:6379"
+    command: redis-server --requirepass ${REDIS_PASSWORD:-redis_password} --maxmemory 128mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test:
+        ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-redis_password}", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 160M
+    networks:
+      - streaming-network
+
+  # ── Apache Kafka (KRaft — no ZooKeeper) ──
+  kafka:
+    image: confluentinc/cp-kafka:7.6.0
+    container_name: streaming-kafka
+    restart: unless-stopped
+    # ports: # NOT exposed in production — internal only
+    #   - "9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:29093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 1
+      KAFKA_LOG_RETENTION_HOURS: 72
+      KAFKA_MESSAGE_MAX_BYTES: 10485760
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      CLUSTER_ID: "MkU3OEVBNTcwNTJENDM2Qk"
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "kafka-topics --bootstrap-server localhost:9092 --list || exit 1",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 700M
+    networks:
+      - streaming-network
+
+  # ── MinIO (S3-Compatible Object Storage) ──
+  minio:
+    image: minio/minio:latest
+    container_name: streaming-minio
+    restart: unless-stopped
+    ports:
+      - "${MINIO_API_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    networks:
+      - streaming-network
+
+  # ── MinIO Init (tự động tạo bucket + public policy + CORS) ──
+  minio-init:
+    image: minio/mc:latest
+    container_name: streaming-minio-init
+    restart: "no"
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+        mc alias set myminio http://minio:9000 $${MINIO_ROOT_USER:-minioadmin} $${MINIO_ROOT_PASSWORD:-minioadmin};
+        mc mb --ignore-existing myminio/videos;
+        mc mb --ignore-existing myminio/video-hls;
+        mc mb --ignore-existing myminio/video-thumbnails;
+        mc mb --ignore-existing myminio/channel-assets;
+        mc anonymous set download myminio/video-hls;
+        mc anonymous set download myminio/video-thumbnails;
+        mc anonymous set download myminio/channel-assets;
+        mc admin config set myminio api cors_allow_origin='http://localhost:3000,http://localhost:3001,http://localhost:5173';
+        mc admin service restart myminio;
+        echo 'MinIO init done';
+      "
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    networks:
+      - streaming-network
+
+  # ── Elasticsearch 8 (profile: full) ──
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.3
+    container_name: streaming-elasticsearch
+    restart: unless-stopped
+    profiles: ["full"]
+    ports:
+      - "9200:9200"
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - xpack.security.enrollment.enabled=false
+      - xpack.ml.enabled=false
+      - ES_JAVA_OPTS=-Xms256m -Xmx512m
+      - cluster.name=streaming-es-cluster
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test:
+        ["CMD-SHELL", "curl -f http://localhost:9200/_cluster/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 45s
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+    networks:
+      - streaming-network
+
+  # ── ClickHouse (OLAP Analytics) (profile: full) ──
+  clickhouse:
+    image: clickhouse/clickhouse-server:latest
+    container_name: streaming-clickhouse
+    restart: unless-stopped
+    profiles: ["full"]
+    ports:
+      - "8123:8123"
+      - "9010:9000"
+    environment:
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB:-analytics_db}
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "clickhouse-client --password ${CLICKHOUSE_PASSWORD} --query 'SELECT 1' || exit 1",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+    networks:
+      - streaming-network
+
+  # ═══════════════════════════════════════
+  #  PLATFORM SERVICES (always started)
+  # ═══════════════════════════════════════
+
+  # ── Service Discovery / Eureka (port 8761) ──
+  service-discovery:
+    <<: *java-defaults
+    build:
+      context: .
+      dockerfile: service-discovery/Dockerfile
+    container_name: streaming-service-discovery
+    ports:
+      - "8761:8761"
+    environment:
+      EUREKA_USERNAME: ${EUREKA_USERNAME:-eureka}
+      EUREKA_PASSWORD: ${EUREKA_PASSWORD:-eureka}
+      EUREKA_HOST: service-discovery
+      JAVA_OPTS: -Xms64m -Xmx192m -XX:+UseSerialGC -XX:MaxMetaspaceSize=96m
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -sf http://localhost:8761/actuator/health || exit 1",
+        ]
+      <<: *healthcheck-defaults
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 320M
+
+  # ── Config Server (port 8888) ──
+  config-server:
+    <<: *java-defaults
+    build:
+      context: .
+      dockerfile: config-server/Dockerfile
+    container_name: streaming-config-server
+    # ports: # NOT exposed in production — internal only
+    #   - "8888:8888"
+    environment:
+      EUREKA_HOST: service-discovery
+      EUREKA_USERNAME: ${EUREKA_USERNAME:-eureka}
+      EUREKA_PASSWORD: ${EUREKA_PASSWORD:-eureka}
+      JAVA_OPTS: -Xms64m -Xmx192m -XX:+UseSerialGC -XX:MaxMetaspaceSize=96m
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -sf http://localhost:8888/actuator/health || exit 1",
+        ]
+      <<: *healthcheck-defaults
+    depends_on:
+      service-discovery:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 320M
+
+  # ── API Gateway (port 8080) ──
+  api-gateway:
+    <<: *java-defaults
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
+    container_name: streaming-api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      <<: [*java-env, *redis-env]
+      RECOMMENDATION_HOST: recommendation-service
+      JAVA_OPTS: -Xms96m -Xmx256m -XX:+UseSerialGC -XX:MaxMetaspaceSize=128m
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -sf http://localhost:8080/actuator/health || exit 1",
+        ]
+      <<: *healthcheck-defaults
+    depends_on:
+      config-server:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+
+  # ═══════════════════════════════════════
+  #  BUSINESS SERVICES — CORE (always started)
+  # ═══════════════════════════════════════
+
+  # ── User Service (port 8081) ──
+  user-service:
+    <<: *java-defaults
+    build:
+      context: .
+      dockerfile: services/user-service/Dockerfile
+    container_name: streaming-user-service
+    # ports: # NOT exposed in production — route via API Gateway
+    #   - "8081:8081"
+    environment:
+      <<: [*java-env, *postgres-env, *kafka-env, *minio-env, *java-opts-medium]
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:3000/auth/google/callback}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      GITHUB_REDIRECT_URI: ${GITHUB_REDIRECT_URI:-http://localhost:3000/auth/github/callback}
+      MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -sf http://localhost:8081/actuator/health || exit 1",
+        ]
+      <<: *healthcheck-defaults
+    depends_on:
+      config-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 400M
+
+  # ── Video Service (port 8082) ──
+  video-service:
+    <<: *java-defaults
+    build:
+      context: .
+      dockerfile: services/video-service/Dockerfile
+    container_name: streaming-video-service
+    # ports: # NOT exposed in production — route via API Gateway
+    #   - "8082:8082"
+    environment:
+      <<: [*java-env, *postgres-env, *kafka-env, *minio-env, *java-opts-medium]
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -sf http://localhost:8082/actuator/health || exit 1",
+        ]
+      <<: *healthcheck-defaults
+    depends_on:
+      config-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 400M
+
+  # ── Channel Service (port 8083) ──
+  channel-service:
+    <<: *java-defaults
+    build:
+      context: .
+      dockerfile: services/channel-service/Dockerfile
+    container_name: streaming-channel-service
+    # ports: # NOT exposed in production — route via API Gateway
+    #   - "8083:8083"
+    environment:
+      <<: [*java-env, *postgres-env, *redis-env, *kafka-env, *minio-env, *java-opts-medium]
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -sf http://localhost:8083/actuator/health || exit 1",
+        ]
+      <<: *healthcheck-defaults
+    depends_on:
+      config-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 400M
+
+  # ── Comment Service (port 8084) ──
+  comment-service:
+    <<: *java-defaults
+    build:
+      context: .
+      dockerfile: services/comment-service/Dockerfile
+    container_name: streaming-comment-service
+    # ports: # NOT exposed in production — route via API Gateway
+    #   - "8084:8084"
+    environment:
+      <<: [*java-env, *mongo-env, *redis-env, *kafka-env, *java-opts-light]
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -sf http://localhost:8084/actuator/health || exit 1",
+        ]
+      <<: *healthcheck-defaults
+    depends_on:
+      config-server:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 350M
+
+  # ── Reaction Service (port 8085) ──
+  reaction-service:
+    <<: *java-defaults
+    build:
+      context: .
+      dockerfile: services/reaction-service/Dockerfile
+    container_name: streaming-reaction-service
+    # ports: # NOT exposed in production — route via API Gateway
+    #   - "8085:8085"
+    environment:
+      <<: [*java-env, *postgres-env, *redis-env, *kafka-env, *java-opts-medium]
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -sf http://localhost:8085/actuator/health || exit 1",
+        ]
+      <<: *healthcheck-defaults
+    depends_on:
+      config-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 400M
+
+  # ── Notification Service (port 8087) ──
+  notification-service:
+    <<: *java-defaults
+    build:
+      context: .
+      dockerfile: services/notification-service/Dockerfile
+    container_name: streaming-notification-service
+    # ports: # NOT exposed in production — route via API Gateway
+    #   - "8087:8087"
+    environment:
+      <<: [*java-env, *mongo-env, *kafka-env, *java-opts-light]
+      MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -sf http://localhost:8087/actuator/health || exit 1",
+        ]
+      <<: *healthcheck-defaults
+    depends_on:
+      config-server:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 350M
+
+  # ═══════════════════════════════════════
+  #  BUSINESS SERVICES — OPTIONAL (profile: full)
+  # ═══════════════════════════════════════
+
+  # ── Search Service (port 8086) ──
+  search-service:
+    <<: *java-defaults
+    profiles: ["full"]
+    build:
+      context: .
+      dockerfile: services/search-service/Dockerfile
+    container_name: streaming-search-service
+    # ports: # NOT exposed in production — route via API Gateway
+    #   - "8086:8086"
+    environment:
+      <<: [*java-env, *kafka-env, *java-opts-light]
+      ES_HOST: elasticsearch
+      ES_PORT: 9200
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -sf http://localhost:8086/actuator/health || exit 1",
+        ]
+      <<: *healthcheck-defaults
+    depends_on:
+      config-server:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 350M
+
+  # ── Analytics Service (port 8088) ──
+  analytics-service:
+    <<: *java-defaults
+    profiles: ["full"]
+    build:
+      context: .
+      dockerfile: services/analytics-service/Dockerfile
+    container_name: streaming-analytics-service
+    # ports: # NOT exposed in production — route via API Gateway
+    #   - "8088:8088"
+    environment:
+      <<: *kafka-env
+      CONFIG_HOST: config-server
+      EUREKA_HOST: service-discovery
+      CLICKHOUSE_HOST: clickhouse
+      CLICKHOUSE_PORT: 8123
+      CLICKHOUSE_USERNAME: ${CLICKHOUSE_USER:-default}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
+      JAVA_OPTS: -Xms64m -Xmx256m -XX:+UseSerialGC -XX:MaxMetaspaceSize=128m
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -sf http://localhost:8088/actuator/health || exit 1",
+        ]
+      <<: *healthcheck-defaults
+    depends_on:
+      config-server:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 350M
+
+  # ── Transcoding Service (port 8090) ──
+  transcoding-service:
+    <<: *java-defaults
+    profiles: ["full"]
+    build:
+      context: .
+      dockerfile: services/transcoding-service/Dockerfile
+    container_name: streaming-transcoding-service
+    # ports: # NOT exposed in production — route via API Gateway
+    #   - "8090:8090"
+    environment:
+      <<: [*java-env, *kafka-env, *minio-env]
+      CONFIG_HOST: config-server
+      EUREKA_HOST: service-discovery
+      EUREKA_USERNAME: ${EUREKA_USERNAME:-eureka}
+      EUREKA_PASSWORD: ${EUREKA_PASSWORD:-eureka}
+      JAVA_OPTS: -Xms128m -Xmx512m -XX:+UseG1GC
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -sf http://localhost:8090/actuator/health || exit 1",
+        ]
+      <<: *healthcheck-defaults
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+    depends_on:
+      config-server:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+
+  # ── Recommendation Service (Python — port 8089) ──
+  recommendation-service:
+    profiles: ["full"]
+    build:
+      context: .
+      dockerfile: services/recommendation-service/Dockerfile
+    container_name: streaming-recommendation-service
+    restart: unless-stopped
+    # ports: # NOT exposed in production — route via API Gateway
+    #   - "8089:8089"
+    environment:
+      <<: [*postgres-env, *redis-env, *kafka-env]
+      POSTGRES_DB: recommendation_db
+      VIDEO_SERVICE_URL: http://video-service:8082
+      EUREKA_HOST: service-discovery
+      EUREKA_PORT: 8761
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8089/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - streaming-network
+
+  # ═══════════════════════════════════════
+  #  FRONTEND (always started)
+  # ═══════════════════════════════════════
+
+  # frontend:
+  #   build:
+  #     context: .
+  #     dockerfile: frontend/Dockerfile
+  #     args:
+  #       VITE_API_BASE_URL: ""
+  #       VITE_WS_URL: ""
+  #   container_name: streaming-frontend
+  #   restart: unless-stopped
+  #   ports:
+  #     - "3000:80"
+  #   healthcheck:
+  #     test: ["CMD-SHELL", "wget -qO- http://localhost/health || exit 1"]
+  #     interval: 30s
+  #     timeout: 5s
+  #     retries: 3
+  #     start_period: 10s
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         memory: 64M
+  #   depends_on:
+  #     api-gateway:
+  #       condition: service_healthy
+  #   networks:
+  #     - streaming-network
+
+  # ═══════════════════════════════════════
+  #  MONITORING UIs (profile: monitoring)
+  # ═══════════════════════════════════════
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: streaming-kafka-ui
+    restart: unless-stopped
+    profiles: ["monitoring"]
+    ports:
+      - "9021:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: streaming-cluster
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks:
+      - streaming-network
+
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: streaming-redis-commander
+    restart: unless-stopped
+    profiles: ["monitoring"]
+    ports:
+      - "8079:8081"
+    environment:
+      REDIS_HOSTS: local:redis:6379:0:${REDIS_PASSWORD:-redis_password}
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - streaming-network
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: streaming-pgadmin
+    restart: unless-stopped
+    profiles: ["monitoring"]
+    ports:
+      - "5050:80"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@gmail.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin}
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - streaming-network
+
+# ─────────────────────────────────────
+# NETWORKS
+# ─────────────────────────────────────
+networks:
+  streaming-network:
+    driver: bridge
+
+# ─────────────────────────────────────
+# VOLUMES
+# ─────────────────────────────────────
+volumes:
+  postgres-data:
+  mongodb-data:
+  redis-data:
+  kafka-data:
+  minio-data:
+  elasticsearch-data:
+  clickhouse-data:

@@ -29,4 +29,10 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, UUID
 
     @Query("SELECT s.channel.id FROM Subscription s WHERE s.userId = :userId")
     List<UUID> findSubscribedChannelIdsByUserId(@Param("userId") UUID userId);
+
+    @Modifying
+    void deleteByUserId(UUID userId);
+
+    @Modifying
+    void deleteByChannel_Id(UUID channelId);
 }

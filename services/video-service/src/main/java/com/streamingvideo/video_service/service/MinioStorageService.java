@@ -6,8 +6,8 @@ import com.streamingvideo.video_service.config.VideoProperties;
 import io.minio.*;
 import io.minio.http.Method;
 import jakarta.annotation.PostConstruct;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -29,10 +29,19 @@ import java.util.concurrent.TimeUnit;
  */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class MinioStorageService {
     private final MinioClient minioClient;
+    private final MinioClient publicMinioClient;
     private final VideoProperties videoProperties;
+
+    public MinioStorageService(
+            MinioClient minioClient,
+            @Qualifier("publicMinioClient") MinioClient publicMinioClient,
+            VideoProperties videoProperties) {
+        this.minioClient = minioClient;
+        this.publicMinioClient = publicMinioClient;
+        this.videoProperties = videoProperties;
+    }
 
     @PostConstruct
     public void initBuckets() {
@@ -78,10 +87,11 @@ public class MinioStorageService {
 
     /**
      * Generate presigned URL cho phép đọc object (expire sau duration).
+     * Uses publicMinioClient so the signature's Host header matches the browser endpoint.
      */
     public String getPresignedUrl(String bucketName, String objectKey, Duration expiration) {
         try {
-            return minioClient.getPresignedObjectUrl(GetPresignedObjectUrlArgs.builder()
+            return publicMinioClient.getPresignedObjectUrl(GetPresignedObjectUrlArgs.builder()
                     .method(Method.GET)
                     .bucket(bucketName)
                     .object(objectKey)

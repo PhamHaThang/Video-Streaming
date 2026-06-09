@@ -27,13 +27,4 @@ public class StreamController {
         return ResponseEntity.ok(ApiResponse.success("Lấy streaming url thành công",response));
     }
 
-    /**
-     * Increment view count — public.
-     */
-    @PostMapping("/{videoId}/view")
-    @Transactional
-    public ResponseEntity<ApiResponse<Void>> incrementViewCount(@PathVariable UUID videoId) {
-        videoRepository.incrementViewCount(videoId);
-        return ResponseEntity.ok(ApiResponse.success("Tăng lượt xem thành công", null));
-    }
 }

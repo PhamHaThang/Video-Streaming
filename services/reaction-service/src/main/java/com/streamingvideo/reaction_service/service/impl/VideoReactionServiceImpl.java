@@ -10,6 +10,8 @@ import com.streamingvideo.reaction_service.service.ReactionCountService;
 import com.streamingvideo.reaction_service.service.VideoReactionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,8 +31,10 @@ public class VideoReactionServiceImpl implements VideoReactionService {
     public ReactionResponse toggleReaction(UUID userId, UUID videoId, ReactionType action) {
         Optional<VideoReaction> existingReaction = videoReactionRepository.findByUserIdAndVideoId(userId, videoId);
         ReactionType resultReaction;
+        ReactionType previousReaction;
         if (existingReaction.isPresent()) {
             VideoReaction reation = existingReaction.get();
+            previousReaction = reation.getReaction();
             if (reation.getReaction() == action) {
                 // User is toggling off the same reaction
                 videoReactionRepository.delete(reation);
@@ -46,6 +50,7 @@ public class VideoReactionServiceImpl implements VideoReactionService {
                 resultReaction = action;
             }
         } else {
+            previousReaction = ReactionType.NONE;
             // User is adding a new reaction
             videoReactionRepository.save(VideoReaction.builder()
                     .userId(userId).videoId(videoId).reaction(action).build());
@@ -56,6 +61,7 @@ public class VideoReactionServiceImpl implements VideoReactionService {
                 .videoId(videoId)
                 .userId(userId)
                 .reaction(resultReaction.name())
+                .previousReaction(previousReaction.name())
                 .build());
         return ReactionResponse.builder()
                 .videoId(videoId)
@@ -76,5 +82,12 @@ public class VideoReactionServiceImpl implements VideoReactionService {
                 .likeCount(reactionCountService.getLikeCount(videoId))
                 .dislikeCount(reactionCountService.getDislikeCount(videoId))
                 .build();
+    }
+
+    @Override
+    public Page<UUID> getLikedVideoIds(UUID userId, Pageable pageable) {
+        return videoReactionRepository
+                .findByUserIdAndReaction(userId, ReactionType.LIKE, pageable)
+                .map(VideoReaction::getVideoId);
     }
 }

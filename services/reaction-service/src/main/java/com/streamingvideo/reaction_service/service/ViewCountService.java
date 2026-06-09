@@ -45,13 +45,12 @@ public class ViewCountService {
      * @return true nếu view được tính, false nếu bị deduped
      */
     public boolean recordView(UUID videoId, UUID userId, String ipAddress) {
-        String dedupKey = DEDUP_PREFIX + videoId;
         String member = (userId != null) ? userId.toString() : "ip:" + hashIp(ipAddress);
+        String dedupKey = DEDUP_PREFIX + videoId + ":" + member;
 
-        Long added = redisTemplate.opsForSet().add(dedupKey, member);
-        redisTemplate.expire(dedupKey, Duration.ofSeconds(DEDUP_TTL_SECONDS));
+        Boolean isNewView = redisTemplate.opsForValue().setIfAbsent(dedupKey, "1", Duration.ofSeconds(DEDUP_TTL_SECONDS));
 
-        if (added == null || added == 0) {
+        if (Boolean.FALSE.equals(isNewView)) {
             return false; // Đã tồn tại, không tính view
         }
 

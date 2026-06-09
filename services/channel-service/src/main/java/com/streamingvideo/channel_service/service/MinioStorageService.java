@@ -30,8 +30,36 @@ public class MinioStorageService {
                         MakeBucketArgs.builder().bucket(bucketName).build());
                 log.info("Created MinIO bucket: {}", bucketName);
             }
+            // Set public read policy cho bucket
+            setBucketPublicReadPolicy(bucketName);
         } catch (Exception e) {
             log.error("Failed to create bucket: {}", bucketName, e);
+        }
+    }
+
+    private void setBucketPublicReadPolicy(String bucketName) {
+        try {
+            String policy = """
+                    {
+                        "Version": "2012-10-17",
+                        "Statement": [
+                            {
+                                "Effect": "Allow",
+                                "Principal": {"AWS": ["*"]},
+                                "Action": ["s3:GetObject"],
+                                "Resource": ["arn:aws:s3:::%s/*"]
+                            }
+                        ]
+                    }
+                    """.formatted(bucketName);
+            minioClient.setBucketPolicy(
+                    SetBucketPolicyArgs.builder()
+                            .bucket(bucketName)
+                            .config(policy)
+                            .build());
+            log.info("Set public read policy for bucket: {}", bucketName);
+        } catch (Exception e) {
+            log.warn("Failed to set public read policy for bucket: {}", bucketName, e);
         }
     }
 
@@ -47,7 +75,10 @@ public class MinioStorageService {
                     .stream(inputStream, file.getSize(), -1)
                     .contentType(file.getContentType())
                     .build());
-            String url = channelProperties.getMinio().getEndpoint() + "/" + bucketName + "/" + objectKey;
+            String publicBase = channelProperties.getMinio().getPublicEndpoint() != null
+                    ? channelProperties.getMinio().getPublicEndpoint()
+                    : channelProperties.getMinio().getEndpoint();
+            String url = publicBase + "/" + bucketName + "/" + objectKey;
             log.info("Uploaded to MinIO: {}/{}", bucketName, objectKey);
             return url;
         } catch (Exception e) {

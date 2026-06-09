@@ -125,6 +125,41 @@ public class MinioStorageService {
         }
     }
 
+    /**
+     * Check whether a specific object already exists in a MinIO bucket.
+     * Returns true if found, false if it does not exist.
+     */
+    public boolean fileExists(String bucket, String objectKey) {
+        log.info("Checking if object exists: s3://{}/{}", bucket, objectKey);
+        try {
+            // Ensure bucket exists before querying
+            boolean bucketExists = minioClient.bucketExists(
+                    BucketExistsArgs.builder().bucket(bucket).build());
+            if (!bucketExists) {
+                log.info("Bucket {} does not exist yet — no custom thumbnail", bucket);
+                return false;
+            }
+
+            minioClient.statObject(StatObjectArgs.builder()
+                    .bucket(bucket)
+                    .object(objectKey)
+                    .build());
+            log.info("Object found: s3://{}/{} — will use custom thumbnail", bucket, objectKey);
+            return true;
+        } catch (io.minio.errors.ErrorResponseException e) {
+            String code = e.errorResponse().code();
+            if ("NoSuchKey".equals(code) || "NoSuchObject".equals(code)) {
+                log.info("Object not found ({}): s3://{}/{} — will generate thumbnail via FFmpeg", code, bucket, objectKey);
+                return false;
+            }
+            log.error("Unexpected MinIO error checking existence of s3://{}/{}: code={}, msg={}", bucket, objectKey, code, e.getMessage());
+            return false;
+        } catch (Exception e) {
+            log.error("Could not check existence of s3://{}/{}: {}", bucket, objectKey, e.getMessage(), e);
+            return false;
+        }
+    }
+
     private String determineContentType(String fileName) {
         if (fileName.endsWith(".m3u8"))
             return "application/vnd.apple.mpegurl";

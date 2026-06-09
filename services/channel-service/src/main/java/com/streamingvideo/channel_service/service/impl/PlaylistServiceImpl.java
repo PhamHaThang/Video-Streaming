@@ -2,6 +2,7 @@ package com.streamingvideo.channel_service.service.impl;
 
 import com.streamingvideo.channel_service.dto.request.CreatePlaylistRequest;
 import com.streamingvideo.channel_service.dto.response.PlaylistResponse;
+import com.streamingvideo.channel_service.dto.response.PlaylistVideoResponse;
 import com.streamingvideo.channel_service.entity.Channel;
 import com.streamingvideo.channel_service.entity.Playlist;
 import com.streamingvideo.channel_service.entity.PlaylistVideo;
@@ -12,10 +13,15 @@ import com.streamingvideo.channel_service.repository.PlaylistRepository;
 import com.streamingvideo.channel_service.repository.PlaylistVideoRepository;
 import com.streamingvideo.channel_service.service.MinioStorageService;
 import com.streamingvideo.channel_service.service.PlaylistService;
+import com.streamingvideo.common_lib.dto.response.PageResponse;
 import com.streamingvideo.common_lib.exception.AppException;
 import com.streamingvideo.common_lib.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -67,19 +73,73 @@ public class PlaylistServiceImpl implements PlaylistService {
 
     @Override
     @Transactional(readOnly = true)
-    public PlaylistResponse getPlaylistById(UUID playlistId) {
+    public PlaylistResponse getPlaylistById(UUID playlistId, UUID userId) {
         Playlist playlist = playlistRepository.findById(playlistId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Playlist không tồn tại"));
+        ensurePlaylistVisible(playlist, userId);
         return PlaylistMapper.toPlaylistResponse(playlist);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<PlaylistResponse> getPlaylistsByChannel(UUID channelId) {
-        List<Playlist> playlists = playlistRepository.findByChannel_Id(channelId);
-        return playlists.stream()
-                .map(PlaylistMapper::toPlaylistResponse)
-                .collect(Collectors.toList());
+    public PageResponse<PlaylistVideoResponse> getPlaylistVideos(UUID playlistId, UUID userId, int page, int size,
+            String sort) {
+        Playlist playlist = playlistRepository.findById(playlistId)
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Playlist không tồn tại"));
+        ensurePlaylistVisible(playlist, userId);
+
+        Pageable pageable = PageRequest.of(page, size, buildSort(sort, "position", Sort.Direction.ASC));
+        Page<PlaylistVideo> videoPage = playlistVideoRepository.findByPlaylistIdOrderByPositionAsc(playlistId,
+                pageable);
+
+        return PageResponse.of(videoPage, video -> PlaylistVideoResponse.builder()
+                .videoId(video.getVideoId())
+                .position(video.getPosition())
+                .addedAt(video.getAddedAt())
+                .build());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<PlaylistResponse> getPlaylistsByChannel(UUID channelId, UUID userId, String visibility,
+            int page, int size, String sort) {
+        Channel channel = channelRepository.findById(channelId)
+                .orElseThrow(() -> new AppException(ErrorCode.CHANNEL_NOT_FOUND, "Channel không tồn tại"));
+
+        boolean isOwner = userId != null && channel.getUserId().equals(userId);
+        Pageable pageable = PageRequest.of(page, size, buildSort(sort, "createdAt", Sort.Direction.DESC));
+        Page<Playlist> playlistPage;
+
+        if (visibility != null && !visibility.isBlank()) {
+            PlaylistVisibility parsedVisibility;
+            try {
+                parsedVisibility = PlaylistVisibility.valueOf(visibility.toUpperCase());
+            } catch (IllegalArgumentException e) {
+                throw new AppException(ErrorCode.INVALID_REQUEST,
+                        "Visibility không hợp lệ. Chấp nhận: PUBLIC, PRIVATE, UNLISTED");
+            }
+
+            if (!isOwner && parsedVisibility != PlaylistVisibility.PUBLIC) {
+                throw new AppException(ErrorCode.NOT_FOUND, "Playlist không tồn tại");
+            }
+
+            playlistPage = playlistRepository.findByChannel_IdAndVisibility(channelId, parsedVisibility, pageable);
+        } else if (isOwner) {
+            playlistPage = playlistRepository.findByChannel_Id(channelId, pageable);
+        } else {
+            playlistPage = playlistRepository.findByChannel_IdAndVisibility(
+                    channelId, PlaylistVisibility.PUBLIC, pageable);
+        }
+
+        return PageResponse.of(playlistPage, PlaylistMapper::toPlaylistResponse);
+    }
+
+    private void ensurePlaylistVisible(Playlist playlist, UUID userId) {
+        boolean isOwner = userId != null && playlist.getChannel().getUserId().equals(userId);
+        boolean isPublic = playlist.getVisibility() == PlaylistVisibility.PUBLIC;
+        if (!isOwner && !isPublic) {
+            throw new AppException(ErrorCode.NOT_FOUND, "Playlist không tồn tại");
+        }
     }
 
     @Override
@@ -184,5 +244,15 @@ public class PlaylistServiceImpl implements PlaylistService {
         if (filename == null || !filename.contains("."))
             return ".jpg";
         return filename.substring(filename.lastIndexOf("."));
+    }
+
+    private Sort buildSort(String sort, String fallbackProperty, Sort.Direction fallbackDirection) {
+        if (sort == null || sort.isBlank() || "newest".equalsIgnoreCase(sort)) {
+            return Sort.by(Sort.Direction.DESC, fallbackProperty);
+        }
+        if ("oldest".equalsIgnoreCase(sort)) {
+            return Sort.by(Sort.Direction.ASC, fallbackProperty);
+        }
+        return Sort.by(fallbackDirection, fallbackProperty);
     }
 }

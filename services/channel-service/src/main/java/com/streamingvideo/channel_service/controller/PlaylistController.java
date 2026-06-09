@@ -2,9 +2,11 @@ package com.streamingvideo.channel_service.controller;
 
 import com.streamingvideo.channel_service.dto.request.CreatePlaylistRequest;
 import com.streamingvideo.channel_service.dto.response.PlaylistResponse;
+import com.streamingvideo.channel_service.dto.response.PlaylistVideoResponse;
 import com.streamingvideo.channel_service.service.PlaylistService;
 import com.streamingvideo.common_lib.constant.AppHeaders;
 import com.streamingvideo.common_lib.dto.response.ApiResponse;
+import com.streamingvideo.common_lib.dto.response.PageResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -13,7 +15,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -34,16 +35,34 @@ public class PlaylistController {
 
         @GetMapping("/{playlistId}")
         public ResponseEntity<ApiResponse<PlaylistResponse>> getPlaylist(
-                        @PathVariable UUID playlistId) {
+                        @PathVariable UUID playlistId,
+                        @RequestHeader(value = AppHeaders.X_USER_ID, required = false) UUID userId) {
                 return ResponseEntity.ok(ApiResponse.success("Lấy thông tin playlist thành công",
-                                playlistService.getPlaylistById(playlistId)));
+                                playlistService.getPlaylistById(playlistId, userId)));
+        }
+
+        @GetMapping("/{playlistId}/videos")
+        public ResponseEntity<ApiResponse<PageResponse<PlaylistVideoResponse>>> getPlaylistVideos(
+                        @PathVariable UUID playlistId,
+                        @RequestHeader(value = AppHeaders.X_USER_ID, required = false) UUID userId,
+                        @RequestParam(defaultValue = "0") int page,
+                        @RequestParam(defaultValue = "12") int size,
+                        @RequestParam(defaultValue = "newest") String sort) {
+                return ResponseEntity.ok(ApiResponse.success("Lấy danh sách video trong playlist thành công",
+                                playlistService.getPlaylistVideos(playlistId, userId, page, size, sort)));
         }
 
         @GetMapping("/channel/{channelId}")
-        public ResponseEntity<ApiResponse<List<PlaylistResponse>>> getPlaylistsByChannel(
-                        @PathVariable UUID channelId) {
+        public ResponseEntity<ApiResponse<PageResponse<PlaylistResponse>>> getPlaylistsByChannel(
+                        @PathVariable UUID channelId,
+                        @RequestHeader(value = AppHeaders.X_USER_ID, required = false) UUID userId,
+                        @RequestParam(value = "visibility", required = false) String visibility,
+                        @RequestParam(defaultValue = "0") int page,
+                        @RequestParam(defaultValue = "12") int size,
+                        @RequestParam(defaultValue = "newest") String sort) {
                 return ResponseEntity.ok(ApiResponse.success("Lấy danh sách playlist thành công",
-                                playlistService.getPlaylistsByChannel(channelId)));
+                                playlistService.getPlaylistsByChannel(channelId, userId, visibility, page, size,
+                                                sort)));
         }
 
         @PutMapping("/{playlistId}")

@@ -15,7 +15,7 @@ spring:
             value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
             properties:
                 spring.json.trusted.packages: "com.streamingvideo.*"
-                spring.json.type.mapping: "CommentRepliedEvent:com.streamingvideo.common_lib.dto.event.CommentRepliedEvent,ChannelSubscribedEvent:com.streamingvideo.common_lib.dto.event.ChannelSubscribedEvent,PasswordResetRequestedEvent:com.streamingvideo.common_lib.dto.event.PasswordResetRequestedEvent"
+                spring.json.type.mapping: "CommentRepliedEvent:com.streamingvideo.common_lib.dto.event.CommentRepliedEvent,ChannelSubscribedEvent:com.streamingvideo.common_lib.dto.event.ChannelSubscribedEvent,PasswordResetRequestedEvent:com.streamingvideo.common_lib.dto.event.PasswordResetRequestedEvent,EmailVerificationRequestedEvent:com.streamingvideo.common_lib.dto.event.EmailVerificationRequestedEvent,VideoCommentedEvent:com.streamingvideo.common_lib.dto.event.VideoCommentedEvent"
 
     thymeleaf:
         cache: false
@@ -41,6 +41,10 @@ app:
     email:
         from-email: ${MAIL_FROM:no-reply@streaming-video.com}
         from-name: Streaming Video Platform
+
+    # Frontend URL (used for verification links in emails)
+    frontend:
+        url: ${FRONTEND_URL:http://localhost:3000}
 
     websocket:
         endpoint: /ws

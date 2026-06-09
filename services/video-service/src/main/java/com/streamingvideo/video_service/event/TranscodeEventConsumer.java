@@ -3,6 +3,7 @@ package com.streamingvideo.video_service.event;
 import com.streamingvideo.common_lib.constant.KafkaTopics;
 import com.streamingvideo.common_lib.dto.event.TranscodeCompletedEvent;
 import com.streamingvideo.common_lib.dto.event.TranscodeFailedEvent;
+import com.streamingvideo.video_service.entity.Video;
 import com.streamingvideo.video_service.entity.enums.VideoStatus;
 import com.streamingvideo.video_service.repository.VideoRepository;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +19,7 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class TranscodeEventConsumer {
     private final VideoRepository videoRepository;
+    private final VideoEventPublisher videoEventPublisher;
 
     @KafkaListener(topics = KafkaTopics.TRANSCODE_COMPLETED, groupId = "video-service-group")
     @Transactional
@@ -34,7 +36,15 @@ public class TranscodeEventConsumer {
             video.setResolution(event.getResolution());
             video.setPublishedAt(LocalDateTime.now());
             video.setThumbnailKey(event.getThumbnailKey());
-            videoRepository.save(video);
+            Video savedVideo = videoRepository.save(video);
+
+            // Publish metadata updated event so search-service indexes this video
+            try {
+                videoEventPublisher.publishVideoMetadataUpdated(savedVideo);
+                log.info("Published video.metadata.updated for newly transcoded videoId={}", event.getVideoId());
+            } catch (Exception e) {
+                log.error("Failed to publish search index event for videoId={}: {}", event.getVideoId(), e.getMessage(), e);
+            }
 
             log.info("Video {} status updated to READY", event.getVideoId());
         });
@@ -51,3 +61,4 @@ public class TranscodeEventConsumer {
         });
     }
 }
+

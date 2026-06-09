@@ -22,7 +22,7 @@ public interface UserService {
 
     void deleteAvatar(UUID userId);
 
-    PageResponse<UserResponse> getAllUsers(Pageable pageable);
+    PageResponse<UserResponse> getAllUsers(Pageable pageable, String search);
 
     void updateUserStatus(UUID userId, String status);
 

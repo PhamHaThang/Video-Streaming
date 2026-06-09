@@ -14,6 +14,7 @@ public class VideoProperties {
     @Data
     public static class Minio {
         private String endpoint;
+        private String publicEndpoint;
         private String accessKey;
         private String secretKey;
         private String rawBucket;

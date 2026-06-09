@@ -14,5 +14,6 @@ import java.util.UUID;
 public class ReactionChangedEvent extends BaseEvent {
     private UUID userId;
     private UUID videoId;
-    private String reaction;          // "LIKE", "DISLIKE", "NONE"
+    private String reaction;          // "LIKE", "DISLIKE", "NONE" — result after toggle
+    private String previousReaction;  // "LIKE", "DISLIKE", "NONE" — state before toggle (null = no prior reaction)
 }

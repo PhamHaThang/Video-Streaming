@@ -26,12 +26,14 @@ public class AppProperties {
         public static class Google {
             private String clientId;
             private String clientSecret;
+            private String redirectUri;
         }
 
         @Data
         public static class Github {
             private String clientId;
             private String clientSecret;
+            private String redirectUri;
         }
     }
 
@@ -39,6 +41,7 @@ public class AppProperties {
     @Data
     public static class Minio {
         private String endpoint;
+        private String publicEndpoint;
         private String accessKey;
         private String secretKey;
         private String bucketName;

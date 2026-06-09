@@ -2,6 +2,8 @@ server:
     port: 8080
 
 spring:
+    codec:
+        max-in-memory-size: 50MB
     data:
         redis:
             host: ${REDIS_HOST:localhost}
@@ -27,6 +29,7 @@ spring:
                             "[/**]":
                                 allowedOrigins:
                                     - "http://localhost:3000"
+                                    - "http://localhost:3001"
                                     - "http://localhost:5173"
                                 allowedMethods: "*"
                                 allowedHeaders: "*"
@@ -65,9 +68,16 @@ spring:
                               - name: CircuitBreaker
                                 args:
                                     name: videoServiceCB
+                                    fallbackUri: forward:/fallback/service-unavailable
                               - name: RequestSize
                                 args:
                                     maxSize: 10GB
+
+                        # ── Category (in video-service) ──
+                        - id: category-service
+                          uri: lb://video-service
+                          predicates:
+                              - Path=/api/v1/categories/**
 
                         # ── Channel Service ──
                         - id: channel-service
@@ -155,3 +165,12 @@ resilience4j:
         configs:
             default:
                 timeoutDuration: 5s
+        instances:
+            videoServiceCB:
+                timeoutDuration: 300s
+
+logging:
+  level:
+    org.springframework.cloud.gateway: DEBUG
+    reactor.netty: DEBUG
+    com.streamingvideo: DEBUG

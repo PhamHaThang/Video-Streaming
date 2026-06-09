@@ -26,4 +26,9 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     @Query("SELECT u FROM User u WHERE u.authProvider = 'GOOGLE' AND u.providerId = :providerId")
     Optional<User> findByGoogleProviderId(String providerId);
+
+    @Query("SELECT u FROM User u WHERE LOWER(u.username) LIKE LOWER(CONCAT('%', :search, '%')) " +
+           "OR LOWER(u.email) LIKE LOWER(CONCAT('%', :search, '%')) " +
+           "OR LOWER(u.displayName) LIKE LOWER(CONCAT('%', :search, '%'))")
+    Page<User> searchUsers(String search, Pageable pageable);
 }

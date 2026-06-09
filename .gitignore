@@ -1,18 +1,19 @@
-.gitignore for a multi-module Maven + Python + Docker project
-# See https://github.com/github/gitignore for templates
+# ═══════════════════════════════════════════════════════════════
+# .gitignore for Xemi - Multi-module Maven + Python + Docker
+# ═══════════════════════════════════════════════════════════════
 
-# OS files
+# ── OS files ──
 .DS_Store
 Thumbs.db
+desktop.ini
 
-# Logs and temporary files
+# ── Logs and temporary files ──
 *.log
 *.tmp
 tmp/
 out/
 
-# Maven and Java
-/target/
+# ── Maven / Java ──
 **/target/
 dependency-reduced-pom.xml
 dependency-reduced-pom.xml.original
@@ -23,38 +24,35 @@ dependency-reduced-pom.xml.original
 *.nar
 MANIFEST.MF
 
-# Gradle
+# ── Eclipse / Gradle build output ──
+**/bin/
 .gradle/
 build/
-
-# Eclipse
 .classpath
 .project
 .settings/
 .metadata/
 
-# IntelliJ
+# ── IntelliJ ──
 *.iml
 .idea/
-out/
 
-# VS Code
+# ── VS Code ──
 .vscode/
 
-# Git hooks
+# ── Git hooks ──
 .git-hooks/
 
-# Node
+# ── Node ──
 node_modules/
+frontend/dist/
 
-# Python
+# ── Python ──
 __pycache__/
 *.py[cod]
 *.pyo
 *.pyd
 *.egg-info/
-dist/
-build/
 pip-wheel-metadata/
 .pytest_cache/
 .mypy_cache/
@@ -64,24 +62,26 @@ ENV/
 env/
 .Python
 
-# Docker
-.env
-*.env
+# ── Docker ──
+/.env
 docker-compose.override.yml
 
-# Database and caches
+# ── Docs ──
+docs/
+
+# ── Database and caches ──
 dump.rdb
 activemq-data/
 
-# Packaging
+# ── Packaging ──
 *.zip
 *.tar.gz
 
-# Secrets and config
+# ── Secrets ──
 secrets.yml
 overridedb.*
 
-# Misc
+# ── Misc ──
 /.kotlin/
 .recommenders/
 .springBeans
@@ -89,5 +89,3 @@ overridedb.*
 .attach_pid*
 interpolated*.xml
 flattened-pom.xml
-
-docs/

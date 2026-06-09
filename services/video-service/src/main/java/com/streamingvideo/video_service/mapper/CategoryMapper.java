@@ -3,8 +3,6 @@ package com.streamingvideo.video_service.mapper;
 import com.streamingvideo.video_service.dto.response.CategoryResponse;
 import com.streamingvideo.video_service.entity.Category;
 
-import java.util.UUID;
-
 public class CategoryMapper {
     public static CategoryResponse toCategoryResponse(Category category) {
         return CategoryResponse.builder()
@@ -13,6 +11,7 @@ public class CategoryMapper {
                 .description(category.getDescription())
                 .slug(category.getSlug())
                 .iconUrl(category.getIconUrl())
+                .sortOrder(category.getSortOrder())
                 .build();
     }
 }

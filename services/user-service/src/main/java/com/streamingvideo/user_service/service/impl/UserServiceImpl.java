@@ -86,9 +86,14 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public String uploadAvatar(UUID userId, MultipartFile file) {
         User user = findUserOrThrow(userId);
+        // Xóa avatar cũ trong MinIO nếu có
+        deleteOldAvatarFromMinio(user.getAvatarUrl());
         String objectName = "avatars/" + userId + "/" + UUID.randomUUID() + getExtension(file);
         minioStorageService.uploadFile(appProperties.getMinio().getBucketName(), objectName, file);
-        String avatarUrl = appProperties.getMinio().getEndpoint() + "/"
+        String publicBase = appProperties.getMinio().getPublicEndpoint() != null
+                ? appProperties.getMinio().getPublicEndpoint()
+                : appProperties.getMinio().getEndpoint();
+        String avatarUrl = publicBase + "/"
                 + appProperties.getMinio().getBucketName() + "/" + objectName;
         user.setAvatarUrl(avatarUrl);
         userRepository.save(user);
@@ -99,12 +104,36 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public void deleteAvatar(UUID userId) {
         User user = findUserOrThrow(userId);
+        // Xóa file trong MinIO
+        deleteOldAvatarFromMinio(user.getAvatarUrl());
         user.setAvatarUrl(null);
         userRepository.save(user);
     }
 
+    /**
+     * Trích xuất objectKey từ avatarUrl và xóa file trong MinIO.
+     */
+    private void deleteOldAvatarFromMinio(String avatarUrl) {
+        if (avatarUrl == null || avatarUrl.isBlank()) return;
+        try {
+            String bucketName = appProperties.getMinio().getBucketName();
+            // URL format: http://host:port/bucket-name/objectKey
+            // Tìm vị trí bucket name trong URL và lấy phần sau đó
+            int bucketIndex = avatarUrl.indexOf("/" + bucketName + "/");
+            if (bucketIndex != -1) {
+                String objectKey = avatarUrl.substring(bucketIndex + bucketName.length() + 2);
+                minioStorageService.deleteFile(bucketName, objectKey);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to delete old avatar from MinIO: {}", avatarUrl, e);
+        }
+    }
+
     @Override
-    public PageResponse<UserResponse> getAllUsers(Pageable pageable) {
+    public PageResponse<UserResponse> getAllUsers(Pageable pageable, String search) {
+        if (search != null && !search.trim().isEmpty()) {
+            return PageResponse.of(userRepository.searchUsers(search.trim(), pageable), UserMapper::toUserResponse);
+        }
         return PageResponse.of(userRepository.findAll(pageable), UserMapper::toUserResponse);
     }
 

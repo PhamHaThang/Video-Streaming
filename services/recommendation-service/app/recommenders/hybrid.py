@@ -124,6 +124,9 @@ class HybridRecommender:
                 else:
                     reason_map[vid] = "content_similar"
 
+        # Exclude the original video itself
+        merged.pop(video_id, None)
+
         sorted_results = sorted(merged.items(), key=lambda x: x[1], reverse=True)[:top_k]
 
         return [

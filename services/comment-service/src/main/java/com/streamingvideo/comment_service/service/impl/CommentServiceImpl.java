@@ -13,9 +13,14 @@ import com.streamingvideo.comment_service.service.CommentService;
 import com.streamingvideo.common_lib.common.UserSnapshot;
 import com.streamingvideo.common_lib.dto.event.CommentCreatedEvent;
 import com.streamingvideo.common_lib.dto.event.CommentDeletedEvent;
+import com.streamingvideo.common_lib.dto.event.CommentRepliedEvent;
+import com.streamingvideo.common_lib.dto.event.VideoCommentedEvent;
 import com.streamingvideo.common_lib.exception.AppException;
 import com.streamingvideo.common_lib.exception.ErrorCode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.client.RestTemplate;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -40,6 +45,8 @@ public class CommentServiceImpl implements CommentService {
     private final MongoTemplate mongoTemplate;
     private final CommentCountService commentCountService;
     private final CommentEventPublisher commentEventPublisher;
+    private final RestTemplate restTemplate;
+    private final ObjectMapper objectMapper;
 
     private static final Pattern MENTION_PATTERN = Pattern.compile("@([a-zA-Z0-9_]{3,30})");
 
@@ -54,26 +61,71 @@ public class CommentServiceImpl implements CommentService {
                 .avatarUrl(userSnapshot.getAvatarUrl())
                 .build());
         comment.setMentions(mentions);
-        comment = commentRepository.save(comment);
+        final Comment savedComment = commentRepository.save(comment);
 
-        if (comment.getParentId() != null) {
+        if (savedComment.getParentId() != null) {
             mongoTemplate.updateFirst(
                     Query.query(Criteria.where("id").is(request.getParentId())),
                     new Update().inc("replyCount", 1),
                     Comment.class
             );
+            // Fetch parent comment to notify its author
+            try {
+                commentRepository.findById(savedComment.getParentId()).ifPresent(parentComment -> {
+                    if (parentComment.getUser() != null && parentComment.getUser().getUserId() != null) {
+                        commentEventPublisher.publishCommentRepliedEvent(CommentRepliedEvent.builder()
+                                .commentId(savedComment.getId())
+                                .videoId(UUID.fromString(savedComment.getVideoId()))
+                                .parentCommentId(parentComment.getId())
+                                .parentAuthorId(UUID.fromString(parentComment.getUser().getUserId()))
+                                .replyAuthorId(UUID.fromString(savedComment.getUser().getUserId()))
+                                .replyAuthorName(savedComment.getUser().getDisplayName())
+                                .replyAuthorAvatar(savedComment.getUser().getAvatarUrl())
+                                .replyContent(savedComment.getContent())
+                                .build());
+                    }
+                });
+            } catch (Exception e) {
+                log.error("Failed to publish reply notification for parentId={}: {}", savedComment.getParentId(), e.getMessage());
+            }
+        } else {
+            // Top-level comment -> Notify video owner
+            try {
+                String url = "http://video-service/api/v1/videos/" + savedComment.getVideoId();
+                String responseStr = restTemplate.getForObject(url, String.class);
+                if (responseStr != null) {
+                    JsonNode root = objectMapper.readTree(responseStr);
+                    JsonNode dataNode = root.has("data") ? root.get("data") : root;
+                    if (dataNode.has("userId") && !dataNode.get("userId").isNull()) {
+                        UUID videoOwnerId = UUID.fromString(dataNode.get("userId").asText());
+                        String videoTitle = dataNode.has("title") ? dataNode.get("title").asText() : "";
+                        commentEventPublisher.publishVideoCommentedEvent(VideoCommentedEvent.builder()
+                                .commentId(savedComment.getId())
+                                .videoId(UUID.fromString(savedComment.getVideoId()))
+                                .videoTitle(videoTitle)
+                                .videoOwnerId(videoOwnerId)
+                                .commenterId(UUID.fromString(savedComment.getUser().getUserId()))
+                                .commenterName(savedComment.getUser().getDisplayName())
+                                .commenterAvatar(savedComment.getUser().getAvatarUrl())
+                                .commentContent(savedComment.getContent())
+                                .build());
+                    }
+                }
+            } catch (Exception e) {
+                log.error("Failed to publish comment notification to video owner for videoId={}: {}", savedComment.getVideoId(), e.getMessage());
+            }
         }
         commentCountService.increment(request.getVideoId());
         commentEventPublisher.publishCommentCreatedEvent(CommentCreatedEvent.builder()
-                .commentId(comment.getId())
-                .videoId(UUID.fromString(comment.getVideoId()))
-                .userId(UUID.fromString(comment.getUser().getUserId()))
-                .content(comment.getContent())
-                .parentId(comment.getParentId())
+                .commentId(savedComment.getId())
+                .videoId(UUID.fromString(savedComment.getVideoId()))
+                .userId(UUID.fromString(savedComment.getUser().getUserId()))
+                .content(savedComment.getContent())
+                .parentId(savedComment.getParentId())
                 .mentions(mentions)
                 .build());
-        log.info("Comment created: id={}, videoId={}", comment.getId(), comment.getVideoId());
-        return CommentMapper.toCommentResponse(comment);
+        log.info("Comment created: id={}, videoId={}", savedComment.getId(), savedComment.getVideoId());
+        return CommentMapper.toCommentResponse(savedComment);
     }
 
     @Override
@@ -119,10 +171,14 @@ public class CommentServiceImpl implements CommentService {
     }
 
     @Override
-    public void deleteComment(String commentId, String userId) {
+    public void deleteComment(String commentId, String userId, String roles) {
         Comment comment = commentRepository.findById(commentId)
                 .orElseThrow(() -> new AppException(ErrorCode.COMMENT_NOT_FOUND, "Không tìm thấy bình luận"));
-        if (!comment.getUser().getUserId().equals(userId)) {
+        
+        boolean isAuthor = comment.getUser().getUserId().equals(userId);
+        boolean isAdmin = roles != null && roles.contains("ADMIN");
+        
+        if (!isAuthor && !isAdmin) {
             throw new AppException(ErrorCode.FORBIDDEN, "Bạn không có quyền xóa bình luận này");
         }
         comment.setIsDeleted(true);
@@ -139,7 +195,7 @@ public class CommentServiceImpl implements CommentService {
         }
 
         commentCountService.decrement(comment.getVideoId());
-        log.info("Comment deleted: id={}, videoId={}", comment.getId(), comment.getVideoId());
+        log.info("Comment deleted: id={}, videoId={}, by={}", comment.getId(), comment.getVideoId(), userId);
         commentEventPublisher.publishCommentDeletedEvent(CommentDeletedEvent.builder()
                 .commentId(comment.getId())
                 .videoId(UUID.fromString(comment.getVideoId()))
@@ -149,18 +205,28 @@ public class CommentServiceImpl implements CommentService {
 
     @Override
     public CommentResponse togglePinComment(String commentId, String videoId) {
-        // Unpin existing
-        commentRepository.findByVideoIdAndIsPinnedTrue(videoId)
-                .ifPresent(existing -> {
-                    existing.setIsPinned(false);
-                    commentRepository.save(existing);
-                });
-        // Pin new
         Comment comment = commentRepository.findById(commentId)
                 .orElseThrow(() -> new AppException(ErrorCode.COMMENT_NOT_FOUND, "Không tìm thấy bình luận"));
-        comment.setIsPinned(true);
-        comment = commentRepository.save(comment);
-        log.info("Comment pinned: id={}, videoId={}", comment.getId(), comment.getVideoId());
+
+        boolean alreadyPinned = Boolean.TRUE.equals(comment.getIsPinned());
+
+        if (alreadyPinned) {
+            // Unpin this comment
+            comment.setIsPinned(false);
+            comment = commentRepository.save(comment);
+            log.info("Comment unpinned: id={}, videoId={}", comment.getId(), videoId);
+        } else {
+            // Unpin any existing pinned comment for this video
+            commentRepository.findByVideoIdAndIsPinnedTrue(videoId)
+                    .ifPresent(existing -> {
+                        existing.setIsPinned(false);
+                        commentRepository.save(existing);
+                    });
+            // Pin this comment
+            comment.setIsPinned(true);
+            comment = commentRepository.save(comment);
+            log.info("Comment pinned: id={}, videoId={}", comment.getId(), videoId);
+        }
         return CommentMapper.toCommentResponse(comment);
     }
 

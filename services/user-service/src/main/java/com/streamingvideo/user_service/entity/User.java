@@ -1,6 +1,5 @@
 package com.streamingvideo.user_service.entity;
 
-
 import com.streamingvideo.common_lib.common.BaseEntity;
 import com.streamingvideo.user_service.entity.enums.AuthProvider;
 import com.streamingvideo.user_service.entity.enums.Gender;
@@ -15,7 +14,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 @Entity
-@Table(name = "users",indexes =  {
+@Table(name = "users", indexes = {
         @Index(name = "idx_users_email", columnList = "email"),
         @Index(name = "idx_users_username", columnList = "username"),
         @Index(name = "idx_users_status", columnList = "status")
@@ -83,4 +82,9 @@ public class User extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Builder.Default
     private Set<UserRole> roles = new HashSet<>(Set.of(UserRole.USER));
+
+    @Column(name = "is_deleted")
+    @Builder.Default
+    private Boolean isDeleted = false;
+
 }

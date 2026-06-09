@@ -15,4 +15,6 @@ public interface WatchLaterRepository extends JpaRepository<WatchLater, UUID> {
     boolean existsByUserIdAndVideoId(UUID userId, UUID videoId);
 
     void deleteByUserIdAndVideoId(UUID userId, UUID videoId);
+
+    void deleteByUserId(UUID userId);
 }

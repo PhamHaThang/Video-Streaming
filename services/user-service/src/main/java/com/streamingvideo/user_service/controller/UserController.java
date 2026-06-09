@@ -90,13 +90,14 @@ public class UserController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "createdAt") String sortBy,
-            @RequestParam(defaultValue = "desc") String sortDir) {
+            @RequestParam(defaultValue = "desc") String sortDir,
+            @RequestParam(required = false) String search) {
         Sort sort = sortDir.equalsIgnoreCase("asc")
                 ? Sort.by(sortBy).ascending()
                 : Sort.by(sortBy).descending();
         Pageable pageable = PageRequest.of(page, size, sort);
         return ResponseEntity
-                .ok(ApiResponse.success("Lấy danh sách người dùng thành công", userService.getAllUsers(pageable)));
+                .ok(ApiResponse.success("Lấy danh sách người dùng thành công", userService.getAllUsers(pageable, search)));
     }
 
     @PutMapping("/{userId}/status")

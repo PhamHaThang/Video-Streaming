@@ -42,17 +42,41 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
     private static final List<String> PUBLIC_ENDPOINTS = List.of(
             "/api/v1/auth/**",
             "/api/v1/search/**",
+            "/api/v1/suggest/**",
+            "/api/v1/stream/**",
+            "/ws/**",
             "/actuator/**",
             "/fallback/**");
+
+    /**
+     * POST endpoints that are fully public (no JWT required).
+     */
+    private static final List<String> PUBLIC_POST_ENDPOINTS = List.of(
+            "/api/v1/videos/batch",
+            "/api/v1/reactions/videos/*/view");
 
     /**
      * Endpoints chi public voi GET method.
      * POST/PUT/DELETE van yeu cau JWT.
      */
     private static final List<String> PUBLIC_GET_ENDPOINTS = List.of(
+            "/api/v1/videos",
             "/api/v1/videos/**",
+            "/api/v1/categories",
+            "/api/v1/categories/**",
+            "/api/v1/tags",
+            "/api/v1/tags/**",
+            "/api/v1/channels",
             "/api/v1/channels/**",
+            "/api/v1/playlists",
+            "/api/v1/playlists/**",
+            "/api/v1/comments",
             "/api/v1/comments/**",
+            "/api/v1/reactions/videos/*/views",
+            "/api/v1/analytics/trending",
+            "/api/v1/recommendations/explore",
+            "/api/v1/recommendations/trending",
+            "/api/v1/recommendations/similar/**",
             "/api/v1/users/*");
 
     public JwtAuthenticationFilter(JwtUtil jwtUtil) {
@@ -65,18 +89,35 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
         String path = request.getPath().value();
         HttpMethod method = request.getMethod();
 
-        // 1. Kiem tra public endpoints
-        if (isPublicEndpoint(path, method)) {
-            return chain.filter(exchange);
-        }
-
-        // 2. Extract Authorization header or Query param
+        // 1. Extract Authorization header or Query param
         String token = null;
         String authHeader = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             token = authHeader.substring(7);
         } else if (request.getQueryParams().containsKey("token")) {
             token = request.getQueryParams().getFirst("token");
+        }
+
+        // 2. Kiem tra public endpoints
+        if (isPublicEndpoint(path, method)) {
+            // Neu co token hop le tren public endpoint, van forward user info toi downstream
+            if (token != null && jwtUtil.validateToken(token)) {
+                String userId = jwtUtil.extractUserId(token);
+                String email = jwtUtil.extractEmail(token);
+                List<String> roles = jwtUtil.extractRoles(token);
+                String displayName = jwtUtil.extractDisplayName(token);
+                String avatar = jwtUtil.extractAvatar(token);
+
+                ServerHttpRequest modifiedRequest = request.mutate()
+                        .header("X-User-Id", userId)
+                        .header("X-User-Email", email != null ? email : "")
+                        .header("X-User-Roles", roles != null ? String.join(",", roles) : "")
+                        .header("X-User-Display-Name", displayName != null ? java.net.URLEncoder.encode(displayName, java.nio.charset.StandardCharsets.UTF_8) : "")
+                        .header("X-User-Avatar", avatar != null ? avatar : "")
+                        .build();
+                return chain.filter(exchange.mutate().request(modifiedRequest).build());
+            }
+            return chain.filter(exchange);
         }
 
         if (token == null) {
@@ -96,6 +137,8 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
         String userId = jwtUtil.extractUserId(token);
         String email = jwtUtil.extractEmail(token);
         List<String> roles = jwtUtil.extractRoles(token);
+        String displayName = jwtUtil.extractDisplayName(token);
+        String avatar = jwtUtil.extractAvatar(token);
 
         log.info("Authenticated user: {} | Roles: {} | Path: {}", userId, roles, path);
 
@@ -103,6 +146,8 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
                 .header("X-User-Id", userId)
                 .header("X-User-Email", email != null ? email : "")
                 .header("X-User-Roles", roles != null ? String.join(",", roles) : "")
+                .header("X-User-Display-Name", displayName != null ? java.net.URLEncoder.encode(displayName, java.nio.charset.StandardCharsets.UTF_8) : "")
+                .header("X-User-Avatar", avatar != null ? avatar : "")
                 .build();
 
         return chain.filter(exchange.mutate().request(modifiedRequest).build());
@@ -122,6 +167,14 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
         // GET-only public endpoints
         if (method == HttpMethod.GET) {
             for (String pattern : PUBLIC_GET_ENDPOINTS) {
+                if (pathMatcher.match(pattern, path)) {
+                    return true;
+                }
+            }
+        }
+        // POST-only public endpoints
+        if (method == HttpMethod.POST) {
+            for (String pattern : PUBLIC_POST_ENDPOINTS) {
                 if (pathMatcher.match(pattern, path)) {
                     return true;
                 }

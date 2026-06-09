@@ -25,13 +25,14 @@ public interface WatchHistoryRepository extends JpaRepository<WatchHistory, UUID
 
     @Modifying
     @Query(value = """
-            INSERT INTO watch_history (id, user_id, video_id, watch_duration, total_duration, watch_percent, last_position, watched_at)
-            VALUES (gen_random_uuid(), :userId, :videoId, :watchDuration, :totalDuration, :watchPercent, :lastPosition, NOW())
+            INSERT INTO watch_history (id, user_id, video_id, watch_duration, total_duration, watch_percent, last_position, watched_at, created_at, updated_at)
+            VALUES (gen_random_uuid(), :userId, :videoId, :watchDuration, :totalDuration, :watchPercent, :lastPosition, NOW(), NOW(), NOW())
             ON CONFLICT (user_id, video_id) DO UPDATE SET
                 watch_duration = GREATEST(watch_history.watch_duration, :watchDuration),
                 watch_percent = GREATEST(watch_history.watch_percent, :watchPercent),
                 last_position = :lastPosition,
-                watched_at = NOW()
+                watched_at = NOW(),
+                updated_at = NOW()
             """, nativeQuery = true)
     void upsertWatchHistory(
             @Param("userId") UUID userId,

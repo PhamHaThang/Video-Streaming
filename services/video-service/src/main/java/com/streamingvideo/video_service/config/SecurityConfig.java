@@ -35,11 +35,16 @@ public class SecurityConfig {
                                                 .accessDeniedHandler(accessDeniedHandler))
                                 .authorizeHttpRequests(auth -> auth
                                                 // ── Public endpoints ──
+                                                .requestMatchers(HttpMethod.GET, "/api/v1/videos/me").authenticated()
+                                                .requestMatchers(HttpMethod.GET, "/api/v1/videos/feed/**").authenticated()
                                                 .requestMatchers(HttpMethod.GET, "/api/v1/videos/**").permitAll()
+                                                .requestMatchers(HttpMethod.POST, "/api/v1/videos/batch").permitAll()
                                                 .requestMatchers(HttpMethod.GET, "/api/v1/categories/**").permitAll()
                                                 .requestMatchers(HttpMethod.GET, "/api/v1/tags/**").permitAll()
                                                 .requestMatchers("/api/v1/stream/**").permitAll()
+                                                .requestMatchers("/internal/**").permitAll()
                                                 .requestMatchers("/actuator/**").permitAll()
+                                                .requestMatchers("/error").permitAll()
                                                 // ── Authenticated endpoints ──
                                                 .anyRequest().authenticated())
                                 .addFilterBefore(gatewayHeaderFilter,

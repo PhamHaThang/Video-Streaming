@@ -23,6 +23,7 @@ public class CreateVideoRequest {
     private String description;
 
     private UUID categoryId;
+    private String categorySlug;  // frontend có thể gửi slug thay vì UUID
     private List<String> tags;
     private String visibility;
 }

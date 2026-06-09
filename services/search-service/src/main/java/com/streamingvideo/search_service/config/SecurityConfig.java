@@ -36,6 +36,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/search/**").permitAll()
                         .requestMatchers("/api/v1/suggest/**").permitAll()
                         .requestMatchers("/actuator/**").permitAll()
+                        .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(gatewayHeaderFilter,
                         UsernamePasswordAuthenticationFilter.class);

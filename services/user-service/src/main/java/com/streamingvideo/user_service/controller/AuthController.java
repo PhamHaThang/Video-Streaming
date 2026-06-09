@@ -40,8 +40,11 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(@RequestHeader(AppHeaders.X_USER_ID) String userId) {
-        authService.logout(UUID.fromString(userId));
+    public ResponseEntity<Void> logout(
+            @RequestHeader(value = AppHeaders.X_USER_ID, required = false) String userId) {
+        if (userId != null && !userId.isBlank()) {
+            authService.logout(UUID.fromString(userId));
+        }
         return ResponseEntity.noContent().build();
     }
 
@@ -61,6 +64,13 @@ public class AuthController {
     public ResponseEntity<ApiResponse<Void>> verifyEmail(@RequestParam String token) {
         authService.verifyEmail(token);
         return ResponseEntity.ok(ApiResponse.success("Email đã được xác thực", null));
+    }
+
+    @PostMapping("/request-verification-email")
+    public ResponseEntity<ApiResponse<Void>> requestVerificationEmail(
+            @RequestHeader(AppHeaders.X_USER_ID) String userId) {
+        authService.requestVerificationEmail(UUID.fromString(userId));
+        return ResponseEntity.ok(ApiResponse.success("Email xác thực đã được gửi", null));
     }
 
     @PostMapping("/oauth2/google")

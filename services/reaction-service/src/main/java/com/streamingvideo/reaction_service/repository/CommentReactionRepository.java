@@ -16,4 +16,6 @@ public interface CommentReactionRepository extends JpaRepository<CommentReaction
     void deleteByUserIdAndCommentId(UUID userId, String commentId);
 
     long countByCommentId(String commentId);
+    
+    void deleteByUserId(UUID userId);
 }

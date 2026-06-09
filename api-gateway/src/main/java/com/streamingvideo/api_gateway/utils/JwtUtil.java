@@ -87,4 +87,18 @@ public class JwtUtil {
     public String extractEmail(String token) {
         return extractAllClaims(token).get("email", String.class);
     }
+
+    /**
+     * Extract display name tu token claims.
+     */
+    public String extractDisplayName(String token) {
+        return extractAllClaims(token).get("displayName", String.class);
+    }
+
+    /**
+     * Extract avatar tu token claims.
+     */
+    public String extractAvatar(String token) {
+        return extractAllClaims(token).get("avatar", String.class);
+    }
 }

@@ -26,9 +26,36 @@ public class ClickHouseSchemaInitializer implements CommandLineRunner {
             createDailyVideoStats();
             createHourlyTrending();
             createDailyChannelStats();
+            migrateSchema();
             log.info("ClickHouse schema initialized successfully");
         } catch (Exception e) {
             log.error("Failed to initialize ClickHouse schema: {}", e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Applies schema migrations for existing tables.
+     * Safe to run multiple times (idempotent).
+     */
+    private void migrateSchema() {
+        try {
+            // Add UNSUBSCRIBE and PROGRESS enum values if the table already existed without them
+            jdbc.execute("""
+                ALTER TABLE video_events
+                MODIFY COLUMN event_type Enum8(
+                    'VIEW' = 1,
+                    'LIKE' = 2,
+                    'DISLIKE' = 3,
+                    'COMMENT' = 4,
+                    'SHARE' = 5,
+                    'SUBSCRIBE' = 6,
+                    'UNSUBSCRIBE' = 7,
+                    'PROGRESS' = 8
+                )
+                """);
+            log.info("Schema migration: event_type enum updated");
+        } catch (Exception e) {
+            log.warn("Schema migration skipped (may already be applied): {}", e.getMessage());
         }
     }
 
@@ -42,7 +69,9 @@ public class ClickHouseSchemaInitializer implements CommandLineRunner {
                     'DISLIKE' = 3,
                     'COMMENT' = 4,
                     'SHARE' = 5,
-                    'SUBSCRIBE' = 6
+                    'SUBSCRIBE' = 6,
+                    'UNSUBSCRIBE' = 7,
+                    'PROGRESS' = 8
                 ),
                 video_id        UUID,
                 channel_id      UUID,

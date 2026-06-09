@@ -3,6 +3,7 @@ package com.streamingvideo.search_service.controller;
 import com.streamingvideo.common_lib.dto.response.ApiResponse;
 import com.streamingvideo.search_service.dto.request.SearchFilters;
 import com.streamingvideo.search_service.dto.response.SearchResultResponse;
+import com.streamingvideo.search_service.dto.response.SuggestResponse;
 import com.streamingvideo.search_service.service.SearchService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -40,5 +41,12 @@ public class SearchController {
     @GetMapping("/suggest")
     public ResponseEntity<ApiResponse<List<String>>> suggest(@RequestParam String q) {
         return ResponseEntity.ok(ApiResponse.success("Lấy danh sách từ khóa gợi ý thành công", searchService.suggest(q)));
+    }
+
+    @GetMapping("/suggest/rich")
+    public ResponseEntity<ApiResponse<SuggestResponse>> suggestRich(
+            @RequestParam String q,
+            @RequestParam(defaultValue = "5") int limit) {
+        return ResponseEntity.ok(ApiResponse.success("Lấy gợi ý thành công", searchService.suggestRich(q, limit)));
     }
 }

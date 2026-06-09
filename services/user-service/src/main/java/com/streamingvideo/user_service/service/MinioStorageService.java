@@ -7,6 +7,8 @@ import io.minio.BucketExistsArgs;
 import io.minio.MakeBucketArgs;
 import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
+import io.minio.RemoveObjectArgs;
+import io.minio.SetBucketPolicyArgs;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,8 +26,9 @@ public class MinioStorageService {
 
     @PostConstruct
     public void initBucket() {
-        createBucketIfNotExists(minioClient,appProperties.getMinio().getBucketName());
+        createBucketIfNotExists(minioClient, appProperties.getMinio().getBucketName());
     }
+
     private void createBucketIfNotExists(MinioClient minioClient, String bucketName) {
         try {
             boolean exists = minioClient.bucketExists(
@@ -39,8 +42,36 @@ public class MinioStorageService {
                                 .build());
                 log.info("Created MinIO bucket: {}", bucketName);
             }
+            // Set public read policy cho bucket
+            setBucketPublicReadPolicy(bucketName);
         } catch (Exception e) {
             log.error("Failed to create bucket: {}", bucketName, e);
+        }
+    }
+
+    private void setBucketPublicReadPolicy(String bucketName) {
+        try {
+            String policy = """
+                    {
+                        "Version": "2012-10-17",
+                        "Statement": [
+                            {
+                                "Effect": "Allow",
+                                "Principal": {"AWS": ["*"]},
+                                "Action": ["s3:GetObject"],
+                                "Resource": ["arn:aws:s3:::%s/*"]
+                            }
+                        ]
+                    }
+                    """.formatted(bucketName);
+            minioClient.setBucketPolicy(
+                    SetBucketPolicyArgs.builder()
+                            .bucket(bucketName)
+                            .config(policy)
+                            .build());
+            log.info("Set public read policy for bucket: {}", bucketName);
+        } catch (Exception e) {
+            log.warn("Failed to set public read policy for bucket: {}", bucketName, e);
         }
     }
     /**
@@ -58,6 +89,21 @@ public class MinioStorageService {
         } catch (Exception e) {
             log.error("MinIO upload failed: {}/{}", bucketName, objectKey, e);
             throw new AppException(ErrorCode.FILE_UPLOAD_FAILED);
+        }
+    }
+
+    /**
+     * Xóa file từ MinIO.
+     */
+    public void deleteFile(String bucketName, String objectKey) {
+        try {
+            minioClient.removeObject(RemoveObjectArgs.builder()
+                    .bucket(bucketName)
+                    .object(objectKey)
+                    .build());
+            log.info("Deleted from MinIO: {}/{}", bucketName, objectKey);
+        } catch (Exception e) {
+            log.warn("Failed to delete from MinIO: {}/{}", bucketName, objectKey, e);
         }
     }
 }

@@ -10,9 +10,13 @@ import java.util.Set;
 public class VideoMapper {
 
     public static VideoResponse toVideoResponse(Video video) {
+        VideoResponse.VideoStats stats = mapStats(video);
+
         return VideoResponse.builder()
                 .videoId(video.getId())
+                .userId(video.getUserId())
                 .title(video.getTitle())
+                .description(video.getDescription())
                 .slug(video.getSlug())
                 .status(video.getStatus().name())
                 .visibility(video.getVisibility().name())
@@ -23,9 +27,15 @@ public class VideoMapper {
                         ? CategoryMapper.toCategoryResponse(video.getCategory())
                         : null)
                 .tags(mapTags(video.getTags()))
-                .statistics(mapStats(video))
+                .statistics(stats)
                 .publishedAt(video.getPublishedAt())
                 .createdAt(video.getCreatedAt())
+                // ── Flat convenience fields for frontend ──
+                .channelId(video.getChannelId())
+                .viewCount(video.getViewCount())
+                .likeCount(video.getLikeCount())
+                .dislikeCount(video.getDislikeCount())
+                .commentCount(video.getCommentCount())
                 .build();
     }
 

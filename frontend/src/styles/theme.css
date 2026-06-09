@@ -1,0 +1,177 @@
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --font-size: 14px;
+  --ink: #0A1419;
+  --parchment: #F1F4F3;
+  --stream-red: #E63946;
+  --stone: #5C6C75;
+  --feather: #C8D1CF;
+  --mist: #F8FAF9;
+  --void: #0F1A20;
+  --shadow-forest: rgba(15, 26, 32, 0.12) 0px 16px 32px, rgba(0, 0, 0, 0.08) 0px 4px 8px;
+
+  --background: var(--parchment);
+  --foreground: var(--ink);
+  --card: var(--mist);
+  --card-foreground: var(--ink);
+  --popover: rgba(15, 15, 15, 0.85);
+  --popover-foreground: #FAFAFA;
+  --primary: var(--stream-red);
+  --primary-foreground: #ffffff;
+  --secondary: var(--mist);
+  --secondary-foreground: var(--ink);
+  --muted: var(--mist);
+  --muted-foreground: var(--stone);
+  --accent: #E4EAE8;
+  --accent-foreground: var(--ink);
+  --destructive: var(--stream-red);
+  --destructive-foreground: #ffffff;
+  --border: var(--feather);
+  --input: transparent;
+  --input-background: #FFFFFF;
+  --switch-background: var(--feather);
+  --font-weight-medium: 500;
+  --font-weight-normal: 400;
+  --ring: var(--ink);
+  --radius: 0.75rem;
+  --sidebar: var(--mist);
+  --sidebar-foreground: var(--ink);
+  --sidebar-primary: var(--stream-red);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #E4EAE8;
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: var(--feather);
+  --sidebar-ring: var(--ink);
+  --nav-glass: rgba(241, 244, 243, 0.72);
+}
+
+.dark {
+  --background: var(--void);
+  --foreground: #E8EDEB;
+  --card: #15242C;
+  --card-foreground: #E8EDEB;
+  --popover: rgba(15, 26, 32, 0.92);
+  --popover-foreground: #E8EDEB;
+  --primary: var(--stream-red);
+  --primary-foreground: #ffffff;
+  --secondary: #1C2D38;
+  --secondary-foreground: #E8EDEB;
+  --muted: #15242C;
+  --muted-foreground: #8A9BA3;
+  --accent: #1E2F37;
+  --accent-foreground: #E8EDEB;
+  --border: #2A3D45;
+  --input: #15242C;
+  --sidebar: #0E1A20;
+  --sidebar-foreground: #E8EDEB;
+  --sidebar-border: #2A3D45;
+  --switch-background: #2A3D45;
+  --input-background: #15242C;
+  --nav-glass: rgba(15, 26, 32, 0.72);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-input-background: var(--input-background);
+  --color-ring: var(--ring);
+  --color-ink: var(--ink);
+  --color-parchment: var(--parchment);
+  --color-stream-red: var(--stream-red);
+  --color-stone: var(--stone);
+  --color-feather: var(--feather);
+  --color-mist: var(--mist);
+  --color-void: var(--void);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    font-size: var(--font-size);
+    font-family: 'Inter', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "ss01", "cv11";
+  }
+
+  code, pre {
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  h1 {
+    font-size: 22px;
+    font-weight: 500;
+    letter-spacing: -0.4px;
+    line-height: 1.3;
+  }
+
+  h2 {
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  h3 {
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  h4 {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.5;
+  }
+
+  label, button, input {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.5;
+  }
+
+  button {
+    font-weight: 500;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

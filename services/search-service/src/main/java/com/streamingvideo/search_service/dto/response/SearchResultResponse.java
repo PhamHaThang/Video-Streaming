@@ -17,6 +17,7 @@ public class SearchResultResponse {
     private List<VideoDocument> videos;
     private List<ChannelDocument> channels;
     private long totalResults;
+    private int totalPages;
     private int page;
     private int size;
     private long tookMs;

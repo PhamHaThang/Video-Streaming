@@ -37,7 +37,9 @@ public class SecurityConfig {
                         // ── Public endpoints ──
                         .requestMatchers(HttpMethod.GET, "/api/v1/channels/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/playlists/**").permitAll()
+                        .requestMatchers("/internal/**").permitAll()
                         .requestMatchers("/actuator/**").permitAll()
+                        .requestMatchers("/error").permitAll()
                         // ── Authenticated endpoints ──
                         .anyRequest().authenticated())
                 .addFilterBefore(gatewayHeaderFilter,

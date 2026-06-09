@@ -8,10 +8,21 @@
 .gitignore
 
 # Build output (we build inside Docker)
-**/target/
+# **/target/
 
-# Docs
+# Frontend build artifacts (built inside Docker)
+frontend/node_modules/
+frontend/dist/
+
+# Python virtual envs
+**/__pycache__/
+**/.venv/
+**/venv/
+**/*.pyc
+
+# Docs & ref
 docs/
+ref_frontend/
 README.md
 
 # OS
@@ -20,3 +31,7 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Docker
+docker-compose*.yml
+.dockerignore
